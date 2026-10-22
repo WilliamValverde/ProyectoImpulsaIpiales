@@ -1,0 +1,52 @@
+# Plan inicial de pruebas — Impulsa Ipiales
+
+## 1. Objetivo
+
+Verificar que el MVP funciona de punta a punta y que los controles de acceso, moderación y visualizaciones cumplen los requisitos previstos. Las pruebas no deben limitarse a comprobar que las páginas cargan.
+
+## 2. Tipos de prueba
+
+- **Unitarias:** validaciones y reglas de negocio de servicios.
+- **Integración:** endpoints de Express conectados a MySQL.
+- **Autorización/seguridad:** intentar acceder o modificar recursos sin permisos.
+- **Interfaz:** formularios, estados de carga, errores y navegación en Angular.
+- **Aceptación/usabilidad:** tareas observadas con emprendedores y visitantes del público objetivo, cuando se consiga su participación.
+
+## 3. Casos de prueba iniciales
+
+| ID | Escenario | Resultado esperado | Relación |
+|---|---|---|---|
+| CP-01 | Registro con datos válidos | La cuenta se crea y el hash se guarda. | HU-01 |
+| CP-02 | Registro con correo ya utilizado | Se rechaza sin crear otra cuenta. | HU-01 |
+| CP-03 | Registro con campos obligatorios vacíos | Se informa la validación y no se persiste el registro. | HU-01 |
+| CP-04 | Inicio de sesión con credenciales válidas | Se inicia el flujo de autenticación correspondiente. | HU-02 |
+| CP-05 | Inicio de sesión con contraseña incorrecta | Se deniega el acceso con mensaje genérico. | HU-02 |
+| CP-06 | Acceso a endpoint protegido sin autenticación | Se responde `401 Unauthorized`. | HU-02/RNF-02 |
+| CP-07 | Emprendedor intenta actualizar negocio ajeno | Se deniega la operación (`403` o respuesta equivalente sin fuga de datos). | HU-04/RNF-02 |
+| CP-08 | Creación de publicación propia | Se persiste con propietario y estado inicial correcto. | HU-05 |
+| CP-09 | Publicación pendiente consultada desde catálogo | No se devuelve en la lista pública. | HU-05/HU-09 |
+| CP-10 | Inicio de sesión con MFA requerido, pero sin segundo factor | No se habilitan operaciones de gestión. | HU-13 |
+| CP-11 | Código TOTP inválido o vencido | La verificación se rechaza y se aplican límites de intentos. | HU-13 |
+| CP-12 | Publicar sin aceptar política vigente | Se impide crear/publicar el contenido según la regla acordada. | HU-14 |
+| CP-13 | Visitante reporta contenido | Se registra reporte con objetivo y motivo válidos. | HU-15 |
+| CP-14 | Visitante intenta consultar bandeja de moderación | Se deniega el acceso. | HU-16 |
+| CP-15 | Administrador oculta una publicación | La acción queda auditada y el contenido desaparece del catálogo. | HU-16 |
+| CP-16 | Se visita un perfil público | Se registra la vista según la regla de deduplicación definida. | HU-17 |
+| CP-17 | Un emprendedor consulta estadísticas | Solo se muestran datos de su propio negocio/publicaciones. | HU-18 |
+| CP-18 | El endpoint público recibe un parámetro malformado | Se responde con error controlado; no se filtra información interna. | RNF-01/RNF-08 |
+
+Los códigos HTTP exactos se formalizarán en el contrato de la API. No devolver detalles internos, SQL, claves ni trazas al cliente en producción.
+
+## 4. Pruebas con usuarios
+
+Para evaluar utilidad y usabilidad, preparar tareas como:
+
+- Emprendedor: registrarse, completar el perfil y crear una publicación.
+- Administrador: revisar una publicación pendiente y resolver un reporte.
+- Visitante: buscar un negocio, abrir su catálogo y encontrar el contacto comercial.
+
+Registrar tasa de finalización de tareas, errores observados y comentarios. Definir antes de la prueba el número de participantes, el procedimiento y los criterios de éxito; no inventar resultados. Las visualizaciones de página no son, por sí solas, evidencia de aumento de ventas.
+
+## 5. Evidencias
+
+Para cada caso registrar versión/commit probado, datos de prueba, pasos, resultado esperado, resultado observado y estado (aprobado/fallido/pendiente). Usar cuentas y datos ficticios en las pruebas; nunca incluir contraseñas reales, secretos TOTP ni tokens en las evidencias.
