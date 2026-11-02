@@ -124,6 +124,9 @@ Por el momento, las migraciones se ejecutan de forma manual en MySQL Workbench; 
 - Prefijo de la API: `/api/v1`.
 - Formato de intercambio: JSON.
 - Ruta de comprobación: `GET /api/v1/health`.
+- Endpoints iniciales implementados:
+  - `GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones` (catálogo).
+  - `POST /api/v1/auth/registro` (HU-01: registro de emprendedor con limitador de tasa `express-rate-limit` y hash `scrypt`).
 - Códigos HTTP: utilizar códigos semánticos (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `422` y `500`, según corresponda).
 - Los endpoints privados deben comprobar la identidad del usuario y la propiedad del recurso en el backend.
 - Las consultas SQL deben ser parametrizadas.
@@ -164,5 +167,6 @@ Según el avance informado por el equipo y el estado verificado del proyecto:
 - Se corrigieron las vulnerabilidades reportadas inicialmente por `npm audit`.
 - La base de datos `impulsa_ipiales` está creada e inicializada en la instancia local con sus 10 tablas iniciales mediante la migración `001_initial_schema.sql` y las semillas de categorías cargadas desde `seeds.sql`.
 - Los endpoints `GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones` están implementados en el backend, verificados y conectados con la aplicación Angular.
+- Se encuentra implementado y verificado el endpoint `POST /api/v1/auth/registro` (HU-01) para registro de emprendedores, incorporando hash criptográfico nativo con `node:crypto` (`scrypt`), rate limiting con `express-rate-limit`, validaciones en backend y frontend (Angular) y manejo seguro de respuestas y errores.
 - El repositorio remoto se encuentra creado y publicado en GitHub (`ProyectoImpulsaIpiales`).
-- El registro de usuarios, login con JWT, segundo factor TOTP, gestión de emprendimientos y publicaciones, moderación, reportes y métricas siguen pendientes de implementación y no deben documentarse como funcionalidades ya implementadas hasta que sean desarrolladas y probadas.
+- El inicio de sesión (HU-02), autenticación y autorización con JWT, segundo factor TOTP, gestión de emprendimientos y publicaciones, moderación, reportes y métricas siguen pendientes de implementación y no deben documentarse como funcionalidades ya implementadas hasta que sean desarrolladas y probadas.
