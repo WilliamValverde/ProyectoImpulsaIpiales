@@ -157,12 +157,12 @@ La necesidad de aprobación previa de cada publicación debe validarse con el do
 
 ## 9. Estado actual conocido
 
-Según el avance informado por el equipo:
+Según el avance informado por el equipo y el estado verificado del proyecto:
 
-- Se ha creado la estructura inicial de carpetas para Angular y Express.
-- El backend responde al endpoint de salud.
+- Se encuentra implementada y verificada la estructura inicial de carpetas y base técnica en `client/` (Angular) y `server/` (Node.js + Express).
+- El backend responde correctamente al endpoint de salud `GET /api/v1/health`.
 - Se corrigieron las vulnerabilidades reportadas inicialmente por `npm audit`.
-- La base de datos y sus tablas todavía deben crearse y verificarse en la instancia local.
-- La conexión entre Angular y los endpoints funcionales aún no se ha implementado.
-- El repositorio remoto de GitHub aún debe crearse/publicarse.
-- JWT, TOTP, catálogo, moderación y métricas están previstos, pero no deben documentarse como funcionalidades ya implementadas hasta que sean probadas.
+- La base de datos `impulsa_ipiales` está creada e inicializada en la instancia local con sus 10 tablas iniciales mediante la migración `001_initial_schema.sql` y las semillas de categorías cargadas desde `seeds.sql`.
+- Los endpoints `GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones` están implementados en el backend, verificados y conectados con la aplicación Angular.
+- El repositorio remoto se encuentra creado y publicado en GitHub (`ProyectoImpulsaIpiales`).
+- El registro de usuarios, login con JWT, segundo factor TOTP, gestión de emprendimientos y publicaciones, moderación, reportes y métricas siguen pendientes de implementación y no deben documentarse como funcionalidades ya implementadas hasta que sean desarrolladas y probadas.
