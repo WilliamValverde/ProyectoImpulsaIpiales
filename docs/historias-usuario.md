@@ -5,7 +5,7 @@
 - **Must:** esencial para el MVP, sujeto a validación de alcance.
 - **Should:** importante, si el tiempo lo permite.
 - **Could:** deseable y postergable.
-- Las historias HU-01 a HU-12 provienen del backlog preliminar de Sprint 0. HU-13 a HU-18 son propuestas para incorporar la retroalimentación del docente; deben validarse con él.
+- Las historias HU-01 a HU-12 provienen del backlog preliminar de Sprint 0. HU-13 a HU-19 son propuestas para incorporar la retroalimentación del docente; deben validarse con él.
 
 ## HU-01 — Registro de emprendedor
 **Prioridad:** Must  
@@ -190,16 +190,6 @@
 - El administrador puede consultar indicadores generales, como visualizaciones totales y publicaciones más vistas.
 - Los filtros por fecha pueden limitarse a una iteración posterior si no hay tiempo.
 
-## Dependencias
-
-- HU-01 precede a HU-02 y a la gestión del emprendimiento.
-- HU-03 precede a HU-05, HU-06 y HU-07.
-- HU-14 debe estar disponible antes de habilitar la publicación bajo la política definida.
-- HU-16 depende de roles administrativos y del modelo de estados.
-- HU-17 depende de las páginas públicas; HU-18 depende de la existencia de datos de visualización.
-- HU-13 debe integrarse con el flujo de autenticación antes de considerarse terminada.
-
-
 ## HU-19 — Consultar la página de inicio
 **Prioridad:** Should  
 **Historia:** Como visitante, quiero consultar una página de inicio que explique qué es Impulsa Ipiales y cómo utilizar la plataforma para entender su propósito y acceder al catálogo.
@@ -209,3 +199,12 @@
 - Incluye accesos al catálogo, registro e inicio de sesión según corresponda.
 - Se adapta a resoluciones móviles y de escritorio.
 - No presenta promesas de ventas ni funcionalidades que no estén implementadas.
+
+## Dependencias
+
+- HU-01 precede a HU-02 y a la gestión del emprendimiento.
+- HU-03 precede a HU-05, HU-06 y HU-07.
+- HU-14 debe estar disponible antes de habilitar la publicación bajo la política definida.
+- HU-16 depende de roles administrativos y del modelo de estados.
+- HU-17 depende de las páginas públicas; HU-18 depende de la existencia de datos de visualización.
+- HU-13 debe integrarse con el flujo de autenticación antes de considerarse terminada.
