@@ -1,0 +1,85 @@
+.registro {
+    max-width: 440px;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    font-family: system-ui, sans-serif;
+}
+
+.intro {
+    color: #555;
+}
+
+.campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 1rem;
+}
+
+label {
+    font-weight: 600;
+}
+
+input {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #aaa;
+    border-radius: 6px;
+    font-size: 1rem;
+}
+
+input:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+}
+
+.ayuda {
+    color: #666;
+}
+
+.error {
+    color: #b91c1c;
+}
+
+button {
+    width: 100%;
+    padding: 0.75rem;
+    border: none;
+    border-radius: 6px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+button:disabled {
+    background: #93a8d8;
+    cursor: not-allowed;
+}
+
+.alerta {
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+}
+
+.alerta-exito {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.alerta-error {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.volver {
+    margin-top: 1.5rem;
+    text-align: center;
+}
+
+@media (max-width: 480px) {
+    .registro {
+        margin: 0;
+        padding: 1rem;
+    }
+}
