@@ -1,0 +1,61 @@
+<main class="panel">
+    <header class="panel-header">
+        <div>
+            <h1>Panel del Emprendedor</h1>
+            <p class="subtitulo">Bienvenido a tu espacio de gestión comercial en Impulsa Ipiales.</p>
+        </div>
+        <button
+            type="button"
+            class="btn-logout"
+            (click)="cerrarSesion()"
+            [disabled]="cerrandoSesion()"
+        >
+            {{ cerrandoSesion() ? 'Cerrando sesión...' : 'Cerrar sesión' }}
+        </button>
+    </header>
+
+    @if (usuario()) {
+        <section class="tarjeta perfil-card">
+            <h2>Datos de la cuenta</h2>
+            <div class="grid-datos">
+                <div class="dato">
+                    <span class="etiqueta">Nombre completo</span>
+                    <strong class="valor">{{ usuario()?.nombre }}</strong>
+                </div>
+                <div class="dato">
+                    <span class="etiqueta">Correo electrónico</span>
+                    <strong class="valor">{{ usuario()?.correo }}</strong>
+                </div>
+                <div class="dato">
+                    <span class="etiqueta">Rol asignado</span>
+                    <span class="badge badge-rol">{{ usuario()?.rol }}</span>
+                </div>
+                <div class="dato">
+                    <span class="etiqueta">Estado de la cuenta</span>
+                    <span class="badge badge-estado">{{ usuario()?.estado }}</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="tarjeta emprendimiento-placeholder">
+            <div class="placeholder-icono">🏪</div>
+            <h2>Mi Emprendimiento</h2>
+            <p class="placeholder-texto">
+                Aún no tienes un perfil comercial registrado. Esta sección estará disponible en la
+                historia de usuario <strong>HU-03 — Registrar emprendimiento</strong>, donde podrás
+                configurar el nombre de tu negocio, descripción, canales de contacto y comenzar a
+                publicar tus productos y servicios.
+            </p>
+            <div class="acciones-futuras">
+                <button type="button" class="btn-secundario" disabled>
+                    + Registrar mi negocio (Próximamente en HU-03)
+                </button>
+            </div>
+        </section>
+    } @else {
+        <div class="cargando">
+            <p>Cargando información del panel...</p>
+        </div>
+    }
+</main>
+

@@ -1,0 +1,115 @@
+.login {
+    max-width: 440px;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    font-family: system-ui, sans-serif;
+}
+
+.intro {
+    color: #555;
+    margin-bottom: 1.5rem;
+}
+
+.campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 1.25rem;
+}
+
+label {
+    font-weight: 600;
+}
+
+input {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid #aaa;
+    border-radius: 6px;
+    font-size: 1rem;
+}
+
+input:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+}
+
+.error {
+    color: #b91c1c;
+    font-size: 0.875rem;
+}
+
+button {
+    width: 100%;
+    padding: 0.75rem;
+    border: none;
+    border-radius: 6px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 0.5rem;
+}
+
+button:disabled {
+    background: #93a8d8;
+    cursor: not-allowed;
+}
+
+.alerta {
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    margin-bottom: 1.25rem;
+    font-size: 0.95rem;
+}
+
+.alerta-error {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.alerta-info {
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+}
+
+.enlace-alternativo {
+    margin-top: 1.5rem;
+    text-align: center;
+    color: #4b5563;
+}
+
+.enlace-alternativo a {
+    color: #2563eb;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.enlace-alternativo a:hover {
+    text-decoration: underline;
+}
+
+.volver {
+    margin-top: 1rem;
+    text-align: center;
+}
+
+.volver a {
+    color: #6b7280;
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.volver a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+    .login {
+        margin: 0;
+        padding: 1rem;
+    }
+}
+

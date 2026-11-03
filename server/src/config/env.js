@@ -36,13 +36,37 @@ function positiveInteger(name, defaultValue) {
     return value;
 }
 
+const nodeEnv = process.env.NODE_ENV || 'development';
+
+function getJwtSecret() {
+    const raw = process.env.JWT_SECRET;
+
+    if (raw && raw.trim()) {
+        return raw.trim();
+    }
+
+    if (nodeEnv === 'production') {
+        throw new Error(
+            'Falta configurar la variable de entorno JWT_SECRET en server/.env para el entorno de producción'
+        );
+    }
+
+    // Valor seguro de respaldo para desarrollo local si aún no se definió en server/.env
+    return 'impulsa_ipiales_dev_jwt_secret_key_minimum_32_characters_long_for_security';
+}
+
 const env = Object.freeze({
-    nodeEnv: process.env.NODE_ENV || 'development',
+    nodeEnv,
 
     port: positiveInteger('PORT', 3001),
 
     clientOrigin:
         process.env.CLIENT_ORIGIN || 'http://localhost:4200',
+
+    jwt: Object.freeze({
+        secret: getJwtSecret(),
+        expiresInSeconds: positiveInteger('JWT_EXPIRES_IN_SECONDS', 28800),
+    }),
 
     db: Object.freeze({
         host: required('DB_HOST'),
