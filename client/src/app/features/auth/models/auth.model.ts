@@ -10,12 +10,14 @@ export interface UsuarioAutenticado {
     rol: string;
     estado: string;
     mfaHabilitado?: boolean;
+    mfaConfiguradoEn?: string | null;
     fecha_registro?: string;
 }
 
 export interface LoginResponseData {
     token?: string;
     tokenTemporal?: string;
+    mfaToken?: string;
     requiereMfa: boolean;
     usuario: UsuarioAutenticado;
 }
@@ -33,3 +35,34 @@ export interface LogoutResponse {
     message: string;
 }
 
+export interface MfaConfiguracionData {
+    secretoManual: string;
+    uriOtpauth: string;
+    codigoRecuperacion: string;
+}
+
+export interface MfaConfiguracionResponse {
+    message: string;
+    data: MfaConfiguracionData;
+}
+
+export interface MfaActivarRequest {
+    codigo: string;
+}
+
+export interface MfaVerificarRequest {
+    mfaToken: string;
+    codigo: string;
+}
+
+export interface MfaDesactivarRequest {
+    password: string;
+    codigo: string;
+}
+
+export interface MfaEstadoResponse {
+    message: string;
+    data: {
+        mfaHabilitado: boolean;
+    };
+}

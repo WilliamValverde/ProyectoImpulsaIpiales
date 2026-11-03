@@ -1,25 +1,46 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { MfaConfiguracionData } from '../../../auth/models/auth.model';
 
 @Component({
     selector: 'app-panel-page',
     standalone: true,
-    imports: [CommonModule],
+    imports: [CommonModule, ReactiveFormsModule],
     templateUrl: './panel-page.html',
     styleUrl: './panel-page.css',
 })
 export class PanelPageComponent implements OnInit {
+    private readonly fb = inject(FormBuilder);
     readonly authService = inject(AuthService);
+
     readonly cerrandoSesion = signal(false);
     readonly usuario = this.authService.usuario;
 
+    // Estados para la gestión de MFA (HU-13)
+    readonly configurandoMfa = signal(false);
+    readonly desactivandoMfa = signal(false);
+    readonly cargandoMfa = signal(false);
+    readonly datosConfigMfa = signal<MfaConfiguracionData | null>(null);
+    readonly mensajeExitoMfa = signal<string | null>(null);
+    readonly errorMfa = signal<string | null>(null);
+    readonly codigoCopiado = signal(false);
+
+    readonly formActivar = this.fb.nonNullable.group({
+        codigo: ['', [Validators.required]],
+    });
+
+    readonly formDesactivar = this.fb.nonNullable.group({
+        password: ['', [Validators.required]],
+        codigo: ['', [Validators.required]],
+    });
+
     ngOnInit(): void {
-        // Consulta o verifica los datos más recientes del perfil desde la API protegida
         this.authService.obtenerPerfil().subscribe({
             error: (err) => {
-                // Si la sesión expiró o fue rechazada por el backend, se redirige limpiando estado
                 if (err?.status === 401 || err?.status === 403) {
                     this.authService.limpiarSesion();
                 }
@@ -30,5 +51,120 @@ export class PanelPageComponent implements OnInit {
     cerrarSesion(): void {
         this.cerrandoSesion.set(true);
         this.authService.logout().subscribe();
+    }
+
+    iniciarConfiguracion(): void {
+        this.limpiarMensajesMfa();
+        this.cargandoMfa.set(true);
+
+        this.authService.iniciarConfiguracionMfa().subscribe({
+            next: (res) => {
+                this.cargandoMfa.set(false);
+                this.datosConfigMfa.set(res.data);
+                this.configurandoMfa.set(true);
+                this.formActivar.reset();
+            },
+            error: (err: HttpErrorResponse) => {
+                this.cargandoMfa.set(false);
+                this.errorMfa.set(
+                    err.error?.message ??
+                    'No fue posible iniciar la configuración de verificación en dos pasos.'
+                );
+            },
+        });
+    }
+
+    cancelarConfiguracion(): void {
+        this.configurandoMfa.set(false);
+        this.datosConfigMfa.set(null);
+        this.formActivar.reset();
+        this.limpiarMensajesMfa();
+    }
+
+    confirmarActivacion(): void {
+        if (this.formActivar.invalid) {
+            this.formActivar.markAllAsTouched();
+            return;
+        }
+
+        this.limpiarMensajesMfa();
+        this.cargandoMfa.set(true);
+
+        const { codigo } = this.formActivar.getRawValue();
+
+        this.authService.activarMfa(codigo.trim()).subscribe({
+            next: (res) => {
+                this.cargandoMfa.set(false);
+                this.configurandoMfa.set(false);
+                this.datosConfigMfa.set(null);
+                this.mensajeExitoMfa.set(res.message);
+                this.authService.obtenerPerfil().subscribe();
+            },
+            error: (err: HttpErrorResponse) => {
+                this.cargandoMfa.set(false);
+                this.formActivar.reset();
+                this.formActivar.markAsPristine();
+                this.formActivar.markAsUntouched();
+                this.errorMfa.set(
+                    err.error?.message ??
+                    'Código de verificación incorrecto o expirado. Inténtelo de nuevo.'
+                );
+            },
+        });
+    }
+
+    abrirDesactivar(): void {
+        this.limpiarMensajesMfa();
+        this.formDesactivar.reset();
+        this.desactivandoMfa.set(true);
+    }
+
+    cancelarDesactivar(): void {
+        this.desactivandoMfa.set(false);
+        this.formDesactivar.reset();
+        this.limpiarMensajesMfa();
+    }
+
+    confirmarDesactivacion(): void {
+        if (this.formDesactivar.invalid) {
+            this.formDesactivar.markAllAsTouched();
+            return;
+        }
+
+        this.limpiarMensajesMfa();
+        this.cargandoMfa.set(true);
+
+        const { password, codigo } = this.formDesactivar.getRawValue();
+
+        this.authService.desactivarMfa(password, codigo.trim()).subscribe({
+            next: (res) => {
+                this.cargandoMfa.set(false);
+                this.desactivandoMfa.set(false);
+                this.formDesactivar.reset();
+                this.mensajeExitoMfa.set(res.message);
+                this.authService.obtenerPerfil().subscribe();
+            },
+            error: (err: HttpErrorResponse) => {
+                this.cargandoMfa.set(false);
+                this.errorMfa.set(
+                    err.error?.message ??
+                    'No fue posible desactivar la verificación en dos pasos. Verifique sus datos.'
+                );
+            },
+        });
+    }
+
+    copiarTexto(texto: string): void {
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(texto).then(() => {
+                this.codigoCopiado.set(true);
+                setTimeout(() => this.codigoCopiado.set(false), 2500);
+            });
+        }
+    }
+
+    private limpiarMensajesMfa(): void {
+        this.mensajeExitoMfa.set(null);
+        this.errorMfa.set(null);
     }
 }

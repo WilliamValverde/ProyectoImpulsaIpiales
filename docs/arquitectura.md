@@ -40,7 +40,7 @@ Estructura acordada dentro de `client/src/app/`:
 ```text
 app/
 ├── core/          # capacidades transversales: autenticación, guards, interceptores, API
-│   ├── auth/          # AuthService: gestión de sesión con signals y sessionStorage
+│   ├── auth/          # AuthService: gestión de sesión con signals, sessionStorage y MFA
 │   ├── guards/        # authGuard: protección funcional de rutas privadas (/panel)
 │   └── interceptors/  # authInterceptor: inyección funcional de Authorization: Bearer
 ├── shared/        # componentes UI reutilizables
@@ -48,8 +48,8 @@ app/
 ├── features/
 │   ├── home/
 │   ├── catalog/       # CategoriasPageComponent y catálogo inicial
-│   ├── auth/          # RegistroPageComponent, LoginPageComponent, AuthApiService, modelos
-│   ├── dashboard/     # PanelPageComponent: vista protegida del emprendedor
+│   ├── auth/          # RegistroPageComponent, LoginPageComponent (con paso 2FA), AuthApiService, modelos
+│   ├── dashboard/     # PanelPageComponent: vista protegida del emprendedor con gestión 2FA
 │   ├── emprendimientos/
 │   ├── publicaciones/
 │   ├── moderacion/
@@ -70,22 +70,23 @@ La carpeta `features` agrupa el código por funcionalidad; dentro de cada featur
 ```text
 server/src/
 ├── config/
-│   └── env.js           # Variables de entorno validadas (DB, puerto, JWT, etc.)
+│   └── env.js           # Variables de entorno validadas (DB, puerto, JWT, MFA, etc.)
 ├── database/
 │   └── pool.js          # Pool de conexiones mysql2/promise
 ├── middlewares/
-│   ├── authenticate.js  # Verificación nativa JWT HS256 y MFA para operaciones de gestión
+│   ├── authenticate.js  # Verificación nativa JWT HS256 y mfaVerificado para operaciones de gestión
 │   ├── authorize-role.js # Autorización basada en roles (RBAC)
 │   ├── error-handler.js # Manejador centralizado de errores sin fuga de detalles internos
 │   └── not-found.js     # Captura de rutas no coincidentes (404)
 ├── modules/
 │   ├── auth/
-│   │   ├── auth.controller.js  # Controladores de registro, login, perfil y logout
-│   │   ├── auth.repository.js  # Consultas SQL (login, perfil, bloqueo por intentos)
-│   │   ├── auth.routes.js      # Rutas /registro, /login, /perfil, /logout con rate-limiting
-│   │   ├── auth.service.js     # Reglas de negocio (scrypt, control de intentos, MFA)
+│   │   ├── auth.controller.js  # Controladores de registro, login, perfil, logout y MFA
+│   │   ├── auth.repository.js  # Consultas SQL (login, perfil, bloqueo por intentos, secretos cifrados MFA)
+│   │   ├── auth.routes.js      # Rutas /registro, /login, /perfil, /logout y /mfa/* con rate-limiting
+│   │   ├── auth.service.js     # Reglas de negocio (scrypt, control de intentos, TOTP y recuperación)
 │   │   ├── jwt.util.js         # Utilidad JWT HS256 nativa con node:crypto y base64url
-│   │   └── password.util.js    # Utilidad scrypt nativa con node:crypto
+│   │   ├── password.util.js    # Utilidad scrypt nativa con node:crypto
+│   │   └── totp.util.js        # Utilidad TOTP RFC 6238, Base32 y cifrado simétrico AES-256-GCM nativo
 │   ├── emprendimientos/
 │   ├── publicaciones/
 │   ├── categorias/
@@ -107,7 +108,7 @@ Dentro de cada módulo funcional se utilizan:
 
 Responsabilidades transversales:
 
-- `config/env.js`: carga y valida las variables de entorno, incluyendo `jwt: { secret, expiresInSeconds }`.
+- `config/env.js`: carga y valida las variables de entorno, incluyendo `jwt: { secret, expiresInSeconds }` y `mfa: { encryptionKey, issuer }`.
 - `database/pool.js`: administra el pool `mysql2/promise`.
 - `middlewares/`: autenticación, autorización, errores y rutas inexistentes.
 - `routes/index.js`: reúne las rutas funcionales.
@@ -132,9 +133,13 @@ El esquema inicial incluye usuarios, categorías de emprendimientos, categorías
 - Endpoints implementados:
   - `GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones` (catálogo).
   - `POST /api/v1/auth/registro` (HU-01: registro de emprendedor con limitador de tasa `express-rate-limit` y hash `scrypt`).
-  - `POST /api/v1/auth/login` (HU-02: autenticación de usuario con rate limiting, verificación de contraseña con `scrypt`, control de intentos fallidos con bloqueo temporal a los 5 intentos durante 15 minutos, validación de estado activo y emisión de JWT HS256 con soporte MFA).
+  - `POST /api/v1/auth/login` (HU-02: autenticación de usuario con rate limiting, verificación de contraseña con `scrypt`, control de intentos fallidos con bloqueo temporal a los 5 intentos durante 15 minutos, validación de estado activo y emisión de JWT HS256 con soporte MFA mediante `mfaToken`).
   - `GET /api/v1/auth/perfil` (HU-02: consulta de datos del usuario autenticado; protegido con `authenticate.js`).
   - `POST /api/v1/auth/logout` (HU-02: cierre de sesión; protegido con `authenticate.js`).
+  - `POST /api/v1/auth/mfa/configurar` (HU-13: inicio de configuración MFA; genera secreto temporal cifrado, clave Base32, URI `otpauth://` y código de recuperación único).
+  - `POST /api/v1/auth/mfa/activar` (HU-13: activación de MFA confirmando código de 6 dígitos contra el secreto cifrado).
+  - `POST /api/v1/auth/mfa/verificar` (HU-13: verificación de segundo factor en login con código TOTP o de recuperación, con rate limiting y bloqueo tras 5 intentos fallidos).
+  - `POST /api/v1/auth/mfa/desactivar` (HU-13: desactivación de MFA exigiendo contraseña actual y código TOTP/recuperación).
 - Códigos HTTP: utilizar códigos semánticos (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `429` y `500`).
 - Los endpoints privados deben comprobar la identidad del usuario y la propiedad del recurso en el backend.
 - Las consultas SQL deben ser parametrizadas.
@@ -144,13 +149,18 @@ El esquema inicial incluye usuarios, categorías de emprendimientos, categorías
 
 - Almacenamiento de contraseñas con hash nativo `scrypt` (`password.util.js`).
 - Emisión y verificación de tokens de autenticación JWT HS256 nativos usando exclusivamente `node:crypto` (`jwt.util.js`) con codificación `base64url` y comparación en tiempo constante (`timingSafeEqual`).
-- Mitigación de fuerza bruta en inicio de sesión:
-  - Limitador de tasa HTTP por IP (`express-rate-limit` a 10 peticiones cada 15 min).
-  - Bloqueo por cuenta en base de datos: tras 5 intentos fallidos consecutivos, `bloqueado_hasta = DATE_ADD(NOW(), INTERVAL 15 MINUTE)`.
+- Mitigación de fuerza bruta en inicio de sesión y segundo factor:
+  - Limitador de tasa HTTP por IP (`express-rate-limit` a 10-15 peticiones cada 15 min).
+  - Bloqueo por cuenta en base de datos: tras 5 intentos fallidos consecutivos (en contraseña o en TOTP), `bloqueado_hasta = DATE_ADD(NOW(), INTERVAL 15 MINUTE)`.
   - Mensaje genérico `"Correo electrónico o contraseña incorrectos."` en credenciales inválidas para evitar enumeración de usuarios.
 - Protección de endpoints de gestión con middleware `authenticate.js`:
   - Extracción y validación de cabecera `Authorization: Bearer <token>`.
-  - Verificación de expiración y de reclamo `mfaVerificado === true` para habilitar acciones de gestión (RNF-03).
+  - Verificación estricta de `mfaVerificado === true` para habilitar acciones de gestión (RNF-03). Cualquier token temporal (`mfaToken`) con `mfaVerificado: false` es denegado con `401` en rutas privadas (CP-10).
+- Verificación en dos pasos (TOTP / RFC 6238) y Cifrado Simétrico:
+  - Cifrado de secreto y metadatos con `aes-256-gcm` (clave derivada de 32 bytes con SHA-256, IV aleatorio de 12 bytes y authTag de 16 bytes) almacenado en `mfa_secreto_cifrado` sin exponer texto plano (RNF-04).
+  - Tolerancia de ±1 ventana (30 segundos) para mitigar desfases de reloj.
+  - Protección estricta contra reutilización del mismo código TOTP dentro de la misma ventana de tiempo.
+  - Código de recuperación de emergencia con almacenamiento de hash seguro SHA-256 para contingencias.
 - Autorización por rol (`authorize-role.js`): valida que el rol autenticado tenga los privilegios requeridos para el recurso.
 - Secretos configurados de manera segura en `server/.env`, excluido de control de versiones.
 
@@ -172,10 +182,11 @@ Según el avance verificado del proyecto:
 - La base de datos `impulsa_ipiales` está creada e inicializada en la instancia local con sus 10 tablas iniciales.
 - Catálogo de categorías disponible (`GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones`).
 - Registro de emprendedores implementado y verificado (HU-01: `POST /api/v1/auth/registro`).
-- **Inicio de sesión y autenticación implementados y verificados (HU-02):**
-  - Endpoints backend: `POST /api/v1/auth/login`, `GET /api/v1/auth/perfil` y `POST /api/v1/auth/logout`.
-  - Utilidad JWT HS256 nativa en `jwt.util.js` con `node:crypto`.
-  - Mitigación de ataques de fuerza bruta en base de datos (conteo de fallos y bloqueo temporal tras 5 intentos).
-  - Middlewares transversales `authenticate.js` y `authorize-role.js`.
-  - Frontend Angular: `AuthService` (signals, `sessionStorage`), `authInterceptor`, `authGuard`, vista de login (`/login`) con limpieza obligatoria de formulario ante error y panel protegido del emprendedor (`/panel`).
-- Pendiente para siguientes historias: segundo factor TOTP (HU-13), registro de emprendimiento (HU-03), gestión de productos y servicios (HU-05 a HU-07), moderación y métricas.
+- Inicio de sesión y autenticación implementados y verificados (HU-02: `POST /api/v1/auth/login`, `GET /api/v1/auth/perfil` y `POST /api/v1/auth/logout`).
+- **Verificación en dos pasos (TOTP) implementada y verificada (HU-13):**
+  - Endpoints backend: `POST /api/v1/auth/mfa/configurar`, `POST /api/v1/auth/mfa/activar`, `POST /api/v1/auth/mfa/verificar` y `POST /api/v1/auth/mfa/desactivar`.
+  - Cifrado `aes-256-gcm` en `totp.util.js` con derivación SHA-256 e IV de 12 bytes.
+  - Generación Base32 RFC 4648 nativa y cálculo TOTP RFC 6238 nativo.
+  - Prevención de ataques de reproducción y código de recuperación único.
+  - Frontend Angular: flujo de segundo factor en `/login` con limpieza de inputs ante fallos, y panel de seguridad en `/panel` con activación guiada, clave manual, enlace otpauth, código de recuperación y desactivación protegida.
+- Pendiente para siguientes historias: registro de emprendimiento (HU-03), gestión de productos y servicios (HU-05 a HU-07), moderación y métricas.

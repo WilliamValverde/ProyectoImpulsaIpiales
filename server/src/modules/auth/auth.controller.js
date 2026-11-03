@@ -48,9 +48,80 @@ async function logout(req, res, next) {
     }
 }
 
+/**
+ * HU-13: Iniciar configuración de MFA (genera secreto temporal, otpauth URI y código de recuperación).
+ */
+async function configurarMfa(req, res, next) {
+    try {
+        const resultado = await authService.iniciarConfiguracionMfa(req.user.id);
+
+        res.status(200).json({
+            message: 'Configuración de verificación en dos pasos iniciada.',
+            data: resultado,
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+/**
+ * HU-13: Confirmar activación de MFA con código de 6 dígitos.
+ */
+async function activarMfa(req, res, next) {
+    try {
+        const resultado = await authService.confirmarActivacionMfa(
+            req.user.id,
+            req.body?.codigo
+        );
+
+        res.status(200).json({
+            message: resultado.message,
+            data: { mfaHabilitado: resultado.mfaHabilitado },
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+/**
+ * HU-13: Verificar segundo factor durante el login (código TOTP o recuperación).
+ */
+async function verificarMfa(req, res, next) {
+    try {
+        const resultado = await authService.verificarSegundoFactor(req.body);
+
+        res.status(200).json({
+            message: 'Verificación en dos pasos completada con éxito.',
+            data: resultado,
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+/**
+ * HU-13: Desactivar MFA solicitando contraseña y código.
+ */
+async function desactivarMfa(req, res, next) {
+    try {
+        const resultado = await authService.desactivarMfa(req.user.id, req.body);
+
+        res.status(200).json({
+            message: resultado.message,
+            data: { mfaHabilitado: resultado.mfaHabilitado },
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     registrar,
     login,
     obtenerPerfil,
     logout,
+    configurarMfa,
+    activarMfa,
+    verificarMfa,
+    desactivarMfa,
 };
