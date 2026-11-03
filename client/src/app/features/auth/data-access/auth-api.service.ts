@@ -9,6 +9,11 @@ import {
     LoginResponse,
     PerfilResponse,
     LogoutResponse,
+    MfaConfiguracionResponse,
+    MfaActivarRequest,
+    MfaVerificarRequest,
+    MfaDesactivarRequest,
+    MfaEstadoResponse,
 } from '../models/auth.model';
 
 @Injectable({
@@ -41,6 +46,34 @@ export class AuthApiService {
         return this.http.post<LogoutResponse>(
             `${environment.apiUrl}/auth/logout`,
             {}
+        );
+    }
+
+    iniciarConfiguracionMfa(): Observable<MfaConfiguracionResponse> {
+        return this.http.post<MfaConfiguracionResponse>(
+            `${environment.apiUrl}/auth/mfa/configurar`,
+            {}
+        );
+    }
+
+    activarMfa(datos: MfaActivarRequest): Observable<MfaEstadoResponse> {
+        return this.http.post<MfaEstadoResponse>(
+            `${environment.apiUrl}/auth/mfa/activar`,
+            datos
+        );
+    }
+
+    verificarMfa(datos: MfaVerificarRequest): Observable<LoginResponse> {
+        return this.http.post<LoginResponse>(
+            `${environment.apiUrl}/auth/mfa/verificar`,
+            datos
+        );
+    }
+
+    desactivarMfa(datos: MfaDesactivarRequest): Observable<MfaEstadoResponse> {
+        return this.http.post<MfaEstadoResponse>(
+            `${environment.apiUrl}/auth/mfa/desactivar`,
+            datos
         );
     }
 }

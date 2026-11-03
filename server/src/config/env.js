@@ -55,6 +55,23 @@ function getJwtSecret() {
     return 'impulsa_ipiales_dev_jwt_secret_key_minimum_32_characters_long_for_security';
 }
 
+function getMfaEncryptionKey() {
+    const raw = process.env.MFA_ENCRYPTION_KEY;
+
+    if (raw && raw.trim()) {
+        return raw.trim();
+    }
+
+    if (nodeEnv === 'production') {
+        throw new Error(
+            'Falta configurar la variable de entorno MFA_ENCRYPTION_KEY en server/.env para el entorno de producción'
+        );
+    }
+
+    // Valor determinista y seguro de respaldo en desarrollo si no se definió en server/.env
+    return 'impulsa_ipiales_dev_mfa_aes256_key_32_bytes_safe!';
+}
+
 const env = Object.freeze({
     nodeEnv,
 
@@ -66,6 +83,11 @@ const env = Object.freeze({
     jwt: Object.freeze({
         secret: getJwtSecret(),
         expiresInSeconds: positiveInteger('JWT_EXPIRES_IN_SECONDS', 28800),
+    }),
+
+    mfa: Object.freeze({
+        encryptionKey: getMfaEncryptionKey(),
+        issuer: (process.env.MFA_ISSUER && process.env.MFA_ISSUER.trim()) || 'Impulsa Ipiales',
     }),
 
     db: Object.freeze({

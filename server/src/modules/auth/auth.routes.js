@@ -28,9 +28,27 @@ const limitadorLogin = rateLimit({
     },
 });
 
+const limitadorVerificarMfa = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        message:
+            'Demasiados intentos de verificación de segundo factor. Inténtalo de nuevo en 15 minutos.',
+    },
+});
+
+// Rutas base de autenticación (HU-01 y HU-02)
 router.post('/registro', limitadorRegistro, controller.registrar);
 router.post('/login', limitadorLogin, controller.login);
 router.get('/perfil', authenticate, controller.obtenerPerfil);
 router.post('/logout', authenticate, controller.logout);
+
+// Rutas de Verificación en Dos Pasos (MFA / TOTP - HU-13)
+router.post('/mfa/configurar', authenticate, controller.configurarMfa);
+router.post('/mfa/activar', authenticate, controller.activarMfa);
+router.post('/mfa/verificar', limitadorVerificarMfa, controller.verificarMfa);
+router.post('/mfa/desactivar', authenticate, controller.desactivarMfa);
 
 module.exports = router;

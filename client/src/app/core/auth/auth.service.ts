@@ -9,6 +9,8 @@ import {
     LogoutResponse,
     PerfilResponse,
     UsuarioAutenticado,
+    MfaConfiguracionResponse,
+    MfaEstadoResponse,
 } from '../../features/auth/models/auth.model';
 
 const TOKEN_KEY = 'impulsa_token';
@@ -39,8 +41,59 @@ export class AuthService {
             tap((respuesta) => {
                 const { token, requiereMfa, usuario } = respuesta.data;
 
+                // CP-10: Solo se guarda la sesión si no requiere MFA o ya está verificado
                 if (!requiereMfa && token) {
                     this.guardarSesion(token, usuario);
+                }
+            })
+        );
+    }
+
+    verificarSegundoFactor(mfaToken: string, codigo: string): Observable<LoginResponse> {
+        return this.authApi.verificarMfa({ mfaToken, codigo }).pipe(
+            tap((respuesta) => {
+                const { token, requiereMfa, usuario } = respuesta.data;
+
+                if (!requiereMfa && token) {
+                    this.guardarSesion(token, usuario);
+                }
+            })
+        );
+    }
+
+    iniciarConfiguracionMfa(): Observable<MfaConfiguracionResponse> {
+        return this.authApi.iniciarConfiguracionMfa();
+    }
+
+    activarMfa(codigo: string): Observable<MfaEstadoResponse> {
+        return this.authApi.activarMfa({ codigo }).pipe(
+            tap(() => {
+                const actual = this.usuario();
+                if (actual) {
+                    const actualizado: UsuarioAutenticado = {
+                        ...actual,
+                        mfaHabilitado: true,
+                        mfaConfiguradoEn: new Date().toISOString(),
+                    };
+                    this.usuario.set(actualizado);
+                    this.guardarEnAlmacenamiento(USER_KEY, JSON.stringify(actualizado));
+                }
+            })
+        );
+    }
+
+    desactivarMfa(password: string, codigo: string): Observable<MfaEstadoResponse> {
+        return this.authApi.desactivarMfa({ password, codigo }).pipe(
+            tap(() => {
+                const actual = this.usuario();
+                if (actual) {
+                    const actualizado: UsuarioAutenticado = {
+                        ...actual,
+                        mfaHabilitado: false,
+                        mfaConfiguradoEn: null,
+                    };
+                    this.usuario.set(actualizado);
+                    this.guardarEnAlmacenamiento(USER_KEY, JSON.stringify(actualizado));
                 }
             })
         );
@@ -116,4 +169,3 @@ export class AuthService {
         }
     }
 }
-

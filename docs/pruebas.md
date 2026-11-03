@@ -25,8 +25,8 @@ Verificar que el MVP funciona de punta a punta y que los controles de acceso, mo
 | CP-07 | Emprendedor intenta actualizar negocio ajeno | Se deniega la operación (`403` o respuesta equivalente sin fuga de datos). | HU-04/RNF-02 |
 | CP-08 | Creación de publicación propia | Se persiste con propietario y estado inicial correcto. | HU-05 |
 | CP-09 | Publicación pendiente consultada desde catálogo | No se devuelve en la lista pública. | HU-05/HU-09 |
-| CP-10 | Inicio de sesión con MFA requerido, pero sin segundo factor | No se habilitan operaciones de gestión. | HU-13 |
-| CP-11 | Código TOTP inválido o vencido | La verificación se rechaza y se aplican límites de intentos. | HU-13 |
+| CP-10 | Inicio de sesión con MFA requerido, pero sin segundo factor | No se habilitan operaciones de gestión (`401 Unauthorized` al intentar acceder a rutas privadas). | HU-13/RNF-03 |
+| CP-11 | Código TOTP inválido, vencido o repetido | La verificación se rechaza (`401 Unauthorized`) y se incrementan `intentos_login_fallidos`. | HU-13 |
 | CP-12 | Publicar sin aceptar política vigente | Se impide crear/publicar el contenido según la regla acordada. | HU-14 |
 | CP-13 | Visitante reporta contenido | Se registra reporte con objetivo y motivo válidos. | HU-15 |
 | CP-14 | Visitante intenta consultar bandeja de moderación | Se deniega el acceso. | HU-16 |
@@ -51,13 +51,15 @@ Registrar tasa de finalización de tareas, errores observados y comentarios. Def
 
 Para cada caso registrar versión/commit probado, datos de prueba, pasos, resultado esperado, resultado observado y estado (aprobado/fallido/pendiente). Usar cuentas y datos ficticios en las pruebas; nunca incluir contraseñas reales, secretos TOTP ni tokens en las evidencias.
 
-### Resultados de pruebas ejecutadas (HU-01 y HU-02)
+### Resultados de pruebas ejecutadas (HU-01, HU-02 y HU-13)
 
 | Caso | Endpoint / Flujo | Entrada de prueba | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|
 | **CP-01** | `POST /api/v1/auth/registro` | Nombre, correo único, contraseña válida | `201 Created`, usuario persistido con hash `scrypt` | `201 Created`, usuario registrado correctamente | **Aprobado** |
 | **CP-02** | `POST /api/v1/auth/registro` | Correo ya registrado | `409 Conflict`, mensaje de duplicidad | `409 Conflict`, mensaje de correo duplicado | **Aprobado** |
 | **CP-03** | `POST /api/v1/auth/registro` | Campos vacíos o contraseña débil | `400 Bad Request`, validación informativa | `400 Bad Request`, validación informativa | **Aprobado** |
-| **CP-04** | `POST /api/v1/auth/login` | Correo y contraseña correctos | `200 OK`, emisión de JWT HS256, `requiereMfa: false`, datos del perfil público | `200 OK`, token emitido, perfil autenticado y redirección al panel | **Aprobado** |
+| **CP-04** | `POST /api/v1/auth/login` | Correo y contraseña correctos (sin MFA) | `200 OK`, emisión de JWT HS256, `requiereMfa: false`, datos del perfil público | `200 OK`, token emitido, perfil autenticado y redirección al panel | **Aprobado** |
 | **CP-05** | `POST /api/v1/auth/login` | Correo registrado pero contraseña inválida | `401 Unauthorized` con mensaje genérico `"Correo electrónico o contraseña incorrectos."` e incremento de `intentos_login_fallidos` | `401 Unauthorized` genérico, sin revelar existencia, registro de fallo y reseteo de inputs en cliente | **Aprobado** |
 | **CP-06** | `GET /api/v1/auth/perfil` | Petición sin cabecera `Authorization` o token manipulado/expirado | `401 Unauthorized` con `{ message: 'No autorizado. Inicie sesión para continuar.' }` | `401 Unauthorized` con el mensaje exacto esperado | **Aprobado** |
+| **CP-10** | `GET /api/v1/auth/perfil` con token provisional de MFA | Petición a endpoint protegido usando `mfaToken` (`mfaVerificado: false`) | `401 Unauthorized` con `{ message: 'No autorizado. Inicie sesión para continuar.' }`. No se habilitan operaciones de gestión | `401 Unauthorized`, acceso a recursos protegidos rechazado estrictamente | **Aprobado** |
+| **CP-11** | `POST /api/v1/auth/mfa/verificar` | Código de 6 dígitos incorrecto, vencido o código TOTP repetido en la misma ventana de 30s | `401 Unauthorized`, rechazo de verificación e incremento de `intentos_login_fallidos` en BD | `401 Unauthorized`, rechazo controlado con mensaje en español e incremento de fallos verificado | **Aprobado** |

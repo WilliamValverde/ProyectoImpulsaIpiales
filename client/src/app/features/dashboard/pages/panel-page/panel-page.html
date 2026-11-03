@@ -15,6 +15,7 @@
     </header>
 
     @if (usuario()) {
+        <!-- Datos generales de la cuenta -->
         <section class="tarjeta perfil-card">
             <h2>Datos de la cuenta</h2>
             <div class="grid-datos">
@@ -37,6 +38,205 @@
             </div>
         </section>
 
+        <!-- HU-13: Seguridad de la cuenta — Verificación en dos pasos (TOTP / 2FA) -->
+        <section class="tarjeta mfa-card">
+            <div class="mfa-header">
+                <div>
+                    <h2>Seguridad de la cuenta — Verificación en dos pasos (2FA / TOTP)</h2>
+                    <p class="mfa-subtitulo">
+                        Protege el acceso a tu cuenta exigiendo un código temporal de 6 dígitos generado por tu teléfono al iniciar sesión.
+                    </p>
+                </div>
+                <span class="badge" [class.badge-activo]="usuario()?.mfaHabilitado" [class.badge-inactivo]="!usuario()?.mfaHabilitado">
+                    {{ usuario()?.mfaHabilitado ? 'Activo' : 'Inactivo' }}
+                </span>
+            </div>
+
+            @if (mensajeExitoMfa()) {
+                <div class="alerta alerta-exito" role="status">{{ mensajeExitoMfa() }}</div>
+            }
+            @if (errorMfa()) {
+                <div class="alerta alerta-error" role="alert">{{ errorMfa() }}</div>
+            }
+
+            <!-- Estado: Inactivo (sin configurar) -->
+            @if (!usuario()?.mfaHabilitado && !configurandoMfa()) {
+                <div class="mfa-accion-inicial">
+                    <p>
+                        Actualmente tu cuenta solo requiere correo y contraseña para ingresar.
+                        Activa la verificación en dos pasos con Google Authenticator, Microsoft Authenticator u otra app compatible para mayor seguridad.
+                    </p>
+                    <button
+                        type="button"
+                        class="btn-mfa-activar"
+                        (click)="iniciarConfiguracion()"
+                        [disabled]="cargandoMfa()"
+                    >
+                        {{ cargandoMfa() ? 'Preparando configuración...' : 'Configurar verificación en dos pasos' }}
+                    </button>
+                </div>
+            }
+
+            <!-- Flujo de configuración paso a paso -->
+            @if (configurandoMfa() && datosConfigMfa()) {
+                <div class="mfa-pasos-panel">
+                    <h3>Configuración de tu aplicación autenticadora</h3>
+
+                    <div class="paso-item">
+                        <span class="paso-num">1</span>
+                        <div class="paso-contenido">
+                            <strong>Clave manual para tu app autenticadora:</strong>
+                            <p class="paso-instruccion">
+                                Abre Google Authenticator o Microsoft Authenticator, elige <em>"Ingresar clave de configuración"</em> e introduce la siguiente clave:
+                            </p>
+                            <div class="secreto-caja">
+                                <code>{{ datosConfigMfa()?.secretoManual }}</code>
+                                <button
+                                    type="button"
+                                    class="btn-copiar"
+                                    (click)="copiarTexto(datosConfigMfa()?.secretoManual || '')"
+                                >
+                                    {{ codigoCopiado() ? '¡Copiado!' : 'Copiar clave' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="paso-item aviso-recuperacion">
+                        <span class="paso-num">2</span>
+                        <div class="paso-contenido">
+                            <strong>Código de recuperación de emergencia:</strong>
+                            <p class="paso-instruccion">
+                                Guarda este código en un lugar seguro (por ejemplo, anotado en papel o en tu gestor de contraseñas).
+                                <strong>Solo se muestra esta vez</strong> y te permitirá iniciar sesión si pierdes acceso a tu teléfono:
+                            </p>
+                            <div class="recuperacion-caja">
+                                <code>{{ datosConfigMfa()?.codigoRecuperacion }}</code>
+                                <button
+                                    type="button"
+                                    class="btn-copiar"
+                                    (click)="copiarTexto(datosConfigMfa()?.codigoRecuperacion || '')"
+                                >
+                                    Copiar código
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="paso-item">
+                        <span class="paso-num">3</span>
+                        <div class="paso-contenido">
+                            <strong>Confirma la activación ingresando el código de 6 dígitos:</strong>
+                            <p class="paso-instruccion">
+                                Ingresa el código numérico de 6 dígitos que muestra tu app autenticadora para confirmar que quedó configurada correctamente:
+                            </p>
+
+                            <form [formGroup]="formActivar" (ngSubmit)="confirmarActivacion()" class="form-confirmar-mfa">
+                                <div class="campo-inline">
+                                    <input
+                                        type="text"
+                                        formControlName="codigo"
+                                        placeholder="Ej. 123456"
+                                        class="input-codigo-mfa"
+                                        maxlength="6"
+                                    />
+                                    <button
+                                        type="submit"
+                                        class="btn-confirmar-mfa"
+                                        [disabled]="cargandoMfa() || formActivar.invalid"
+                                    >
+                                        {{ cargandoMfa() ? 'Verificando...' : 'Confirmar y activar 2FA' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn-cancelar-mfa"
+                                        (click)="cancelarConfiguracion()"
+                                        [disabled]="cargandoMfa()"
+                                    >
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Estado: Activo -->
+            @if (usuario()?.mfaHabilitado && !desactivandoMfa()) {
+                <div class="mfa-activo-panel">
+                    <p class="mfa-estado-texto">
+                        Tu cuenta está protegida con verificación en dos pasos (TOTP). Se te solicitará el código temporal de tu aplicación autenticadora en cada inicio de sesión.
+                    </p>
+                    @if (usuario()?.mfaConfiguradoEn) {
+                        <small class="mfa-fecha">Activado el: {{ usuario()?.mfaConfiguradoEn | date:'medium' }}</small>
+                    }
+                    <div class="mfa-acciones">
+                        <button
+                            type="button"
+                            class="btn-mfa-desactivar"
+                            (click)="abrirDesactivar()"
+                            [disabled]="cargandoMfa()"
+                        >
+                            Desactivar verificación en dos pasos
+                        </button>
+                    </div>
+                </div>
+            }
+
+            <!-- Formulario de Desactivación -->
+            @if (desactivandoMfa()) {
+                <div class="mfa-desactivar-panel">
+                    <h3>Confirmar desactivación de verificación en dos pasos</h3>
+                    <p class="mfa-aviso-desactivar">
+                        Por motivos de seguridad, para desactivar el segundo factor debes confirmar tu contraseña actual y un código generado por tu app (o tu código de recuperación).
+                    </p>
+
+                    <form [formGroup]="formDesactivar" (ngSubmit)="confirmarDesactivacion()">
+                        <div class="campo">
+                            <label for="passwordDesactivar">Contraseña actual</label>
+                            <input
+                                id="passwordDesactivar"
+                                type="password"
+                                formControlName="password"
+                                autocomplete="current-password"
+                                placeholder="••••••••"
+                            />
+                        </div>
+
+                        <div class="campo">
+                            <label for="codigoDesactivar">Código de 6 dígitos o código de recuperación</label>
+                            <input
+                                id="codigoDesactivar"
+                                type="text"
+                                formControlName="codigo"
+                                placeholder="Ej. 123456 o XXXX-XXXX-XXXX-XXXX"
+                            />
+                        </div>
+
+                        <div class="botones-fila">
+                            <button
+                                type="submit"
+                                class="btn-peligro"
+                                [disabled]="cargandoMfa() || formDesactivar.invalid"
+                            >
+                                {{ cargandoMfa() ? 'Desactivando...' : 'Confirmar desactivación' }}
+                            </button>
+                            <button
+                                type="button"
+                                class="btn-cancelar-mfa"
+                                (click)="cancelarDesactivar()"
+                                [disabled]="cargandoMfa()"
+                            >
+                                Cancelar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            }
+        </section>
+
+        <!-- Preparado para HU-03 -->
         <section class="tarjeta emprendimiento-placeholder">
             <div class="placeholder-icono">🏪</div>
             <h2>Mi Emprendimiento</h2>
@@ -58,4 +258,3 @@
         </div>
     }
 </main>
-

@@ -21,13 +21,27 @@ export class LoginPageComponent {
     readonly errorServidor = signal<string | null>(null);
     readonly infoMfa = signal<string | null>(null);
 
+    // Estado para el flujo de segundo factor (HU-13 / CP-10)
+    readonly pasoMfa = signal(false);
+    readonly mfaToken = signal<string | null>(null);
+    readonly nombreUsuarioMfa = signal<string | null>(null);
+
     readonly form = this.fb.nonNullable.group({
         correo: ['', [Validators.required, Validators.email]],
         password: ['', [Validators.required]],
     });
 
+    readonly formMfa = this.fb.nonNullable.group({
+        codigo: ['', [Validators.required]],
+    });
+
     invalido(campo: 'correo' | 'password'): boolean {
         const control = this.form.controls[campo];
+        return control.invalid && (control.touched || control.dirty);
+    }
+
+    invalidoMfa(campo: 'codigo'): boolean {
+        const control = this.formMfa.controls[campo];
         return control.invalid && (control.touched || control.dirty);
     }
 
@@ -47,12 +61,25 @@ export class LoginPageComponent {
             next: (respuesta) => {
                 this.cargando.set(false);
 
+                // HU-13 / CP-10: Si requiere MFA, activar el paso 2 sin guardar sesión completa
                 if (respuesta.data.requiereMfa) {
+                    const tokenMfa =
+                        respuesta.data.mfaToken ||
+                        respuesta.data.tokenTemporal ||
+                        respuesta.data.token ||
+                        null;
+
+                    this.mfaToken.set(tokenMfa);
+                    this.nombreUsuarioMfa.set(
+                        respuesta.data.usuario?.nombre || respuesta.data.usuario?.correo || ''
+                    );
+                    this.pasoMfa.set(true);
                     this.form.reset();
                     this.form.markAsPristine();
                     this.form.markAsUntouched();
+                    this.formMfa.reset();
                     this.infoMfa.set(
-                        'Credenciales válidas. Esta cuenta tiene autenticación en dos pasos (MFA) habilitada; se requerirá el segundo factor en HU-13 para acceder a gestión.'
+                        'Tu cuenta tiene activada la verificación en dos pasos. Ingresa el código de 6 dígitos generado por tu app autenticadora o tu código de recuperación.'
                     );
                     return;
                 }
@@ -62,17 +89,66 @@ export class LoginPageComponent {
             error: (error: HttpErrorResponse) => {
                 this.cargando.set(false);
 
-                // Regla de seguridad/UX obligatoria: vaciar completamente todos los campos y restablecer validaciones
+                // Regla de seguridad/UX obligatoria: vaciar campos ante fallo
                 this.form.reset();
                 this.form.markAsPristine();
                 this.form.markAsUntouched();
 
                 const mensaje =
                     error.error?.message ??
-                    'No fue posible iniciar sesión. Verifique su conexión o intente nuevamente.';
+                    'No fue posible iniciar sesión. Verifique sus credenciales o intente nuevamente.';
                 this.errorServidor.set(mensaje);
             },
         });
     }
-}
 
+    verificarMfa(): void {
+        this.errorServidor.set(null);
+
+        if (this.formMfa.invalid) {
+            this.formMfa.markAllAsTouched();
+            return;
+        }
+
+        const token = this.mfaToken();
+        if (!token) {
+            this.errorServidor.set(
+                'La sesión de verificación ha expirado. Por favor, ingresa tus credenciales nuevamente.'
+            );
+            this.volverALogin();
+            return;
+        }
+
+        const { codigo } = this.formMfa.getRawValue();
+        this.cargando.set(true);
+
+        this.authService.verificarSegundoFactor(token, codigo.trim()).subscribe({
+            next: () => {
+                this.cargando.set(false);
+                this.router.navigate(['/panel']);
+            },
+            error: (error: HttpErrorResponse) => {
+                this.cargando.set(false);
+
+                // CP-11: Limpiar el campo del código y mostrar el mensaje en español
+                this.formMfa.reset();
+                this.formMfa.markAsPristine();
+                this.formMfa.markAsUntouched();
+
+                const mensaje =
+                    error.error?.message ??
+                    'Código de verificación incorrecto, vencido o ya utilizado. Inténtelo de nuevo.';
+                this.errorServidor.set(mensaje);
+            },
+        });
+    }
+
+    volverALogin(): void {
+        this.pasoMfa.set(false);
+        this.mfaToken.set(null);
+        this.nombreUsuarioMfa.set(null);
+        this.formMfa.reset();
+        this.errorServidor.set(null);
+        this.infoMfa.set(null);
+    }
+}

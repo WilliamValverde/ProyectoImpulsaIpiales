@@ -1,6 +1,14 @@
 const authRepository = require('./auth.repository');
 const { hashPassword, verifyPassword } = require('./password.util');
-const { signToken } = require('./jwt.util');
+const { signToken, verifyToken } = require('./jwt.util');
+const {
+    generarSecretoBase32,
+    generarCodigoRecuperacion,
+    hashCodigoRecuperacion,
+    generarUriOtpauth,
+    cifrarPayloadMfa,
+    verificarSegundoFactorConPayload,
+} = require('./totp.util');
 
 const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MENSAJE_CORREO_DUPLICADO =
@@ -153,19 +161,25 @@ async function iniciarSesion(payload) {
         rol: usuario.rol,
         estado: usuario.estado,
         mfaHabilitado: Boolean(usuario.mfa_habilitado),
+        mfaConfiguradoEn: usuario.mfa_configurado_en,
     };
 
-    // HU-02 / RNF-03: Si MFA está habilitado, emitir token provisional sin permisos de gestión
+    // HU-02 / HU-13 / RNF-03: Si MFA está habilitado, emitir mfaToken de corta duración (5 min) sin permisos de gestión
     if (usuario.mfa_habilitado === 1) {
-        const tokenTemporal = signToken({
-            sub: usuario.id_usuario,
-            rol: usuario.rol,
-            mfaVerificado: false,
-        });
+        const mfaToken = signToken(
+            {
+                sub: usuario.id_usuario,
+                rol: usuario.rol,
+                mfaVerificado: false,
+                proposito: 'mfa_verificacion',
+            },
+            300 // 5 minutos de validez para completar el segundo factor
+        );
 
         return {
-            token: tokenTemporal,
-            tokenTemporal,
+            token: mfaToken,
+            tokenTemporal: mfaToken,
+            mfaToken,
             requiereMfa: true,
             usuario: perfil,
         };
@@ -206,8 +220,249 @@ async function obtenerPerfilActual(idUsuario) {
     return usuario;
 }
 
+/**
+ * HU-13: Inicia la configuración de MFA generando un secreto temporal cifrado.
+ * No activa mfa_habilitado hasta que el usuario confirme con un código válido.
+ */
+async function iniciarConfiguracionMfa(idUsuario) {
+    const usuario = await authRepository.buscarPerfilPorId(idUsuario);
+
+    if (!usuario) {
+        throw crearError(404, 'Usuario no encontrado.');
+    }
+
+    const secret = generarSecretoBase32();
+    const codigoRecuperacion = generarCodigoRecuperacion();
+    const recoveryCodeHash = hashCodigoRecuperacion(codigoRecuperacion);
+
+    const payload = {
+        secret,
+        recoveryCodeHash,
+        recoveryCodeUsed: false,
+        lastUsedCounter: null,
+    };
+
+    const secretoCifrado = cifrarPayloadMfa(payload);
+
+    await authRepository.guardarSecretoMfa(idUsuario, secretoCifrado);
+
+    const uriOtpauth = generarUriOtpauth({
+        secret,
+        correo: usuario.correo,
+    });
+
+    return {
+        secretoManual: secret,
+        uriOtpauth,
+        codigoRecuperacion,
+    };
+}
+
+/**
+ * HU-13: Confirma la activación de MFA verificando el código de 6 dígitos
+ * contra el secreto temporal cifrado.
+ */
+async function confirmarActivacionMfa(idUsuario, codigo) {
+    if (!codigo || typeof codigo !== 'string' || !/^\d{6}$/.test(codigo.trim())) {
+        throw crearError(
+            400,
+            'Debe ingresar un código numérico válido de 6 dígitos.'
+        );
+    }
+
+    const info = await authRepository.obtenerMfaInfo(idUsuario);
+
+    if (!info || !info.mfa_secreto_cifrado) {
+        throw crearError(
+            400,
+            'No se ha iniciado la configuración de verificación en dos pasos.'
+        );
+    }
+
+    const resultado = verificarSegundoFactorConPayload(
+        info.mfa_secreto_cifrado,
+        codigo.trim()
+    );
+
+    if (!resultado.valido) {
+        throw crearError(
+            400,
+            resultado.motivo ||
+                'El código de verificación es incorrecto o ha expirado. Verifica la hora de tu dispositivo e inténtalo de nuevo.'
+        );
+    }
+
+    await authRepository.activarMfa(
+        idUsuario,
+        resultado.secretoActualizado || info.mfa_secreto_cifrado
+    );
+
+    return {
+        message: 'Verificación en dos pasos activada exitosamente.',
+        mfaHabilitado: true,
+    };
+}
+
+/**
+ * HU-13 / CP-10 / CP-11: Verifica el segundo factor durante el inicio de sesión.
+ * Acepta código TOTP de 6 dígitos o código de recuperación de emergencia.
+ */
+async function verificarSegundoFactor({ mfaToken, codigo }) {
+    if (!mfaToken || typeof mfaToken !== 'string') {
+        throw crearError(
+            400,
+            'El token de verificación MFA es obligatorio.'
+        );
+    }
+
+    if (!codigo || typeof codigo !== 'string' || !codigo.trim()) {
+        throw crearError(
+            400,
+            'Debe ingresar el código de verificación o código de recuperación.'
+        );
+    }
+
+    let payloadToken;
+    try {
+        payloadToken = verifyToken(mfaToken);
+    } catch {
+        throw crearError(
+            401,
+            'El token de verificación MFA es inválido o ha expirado. Inicie sesión nuevamente.'
+        );
+    }
+
+    if (!payloadToken || !payloadToken.sub) {
+        throw crearError(401, 'Token de verificación no reconocido.');
+    }
+
+    const usuario = await authRepository.obtenerMfaInfo(payloadToken.sub);
+
+    if (!usuario) {
+        throw crearError(401, 'Usuario no encontrado. Inicie sesión para continuar.');
+    }
+
+    if (usuario.estado === 'bloqueado') {
+        throw crearError(
+            403,
+            'Esta cuenta se encuentra suspendida. Contacte al administrador.'
+        );
+    }
+
+    if (usuario.bloqueado_hasta) {
+        const bloqueadoHasta = new Date(usuario.bloqueado_hasta);
+        if (bloqueadoHasta.getTime() > Date.now()) {
+            throw crearError(
+                429,
+                'Cuenta temporalmente bloqueada por múltiples intentos fallidos. Intente más tarde.'
+            );
+        }
+    }
+
+    if (usuario.mfa_habilitado !== 1 || !usuario.mfa_secreto_cifrado) {
+        throw crearError(
+            400,
+            'La verificación en dos pasos no está configurada o activa para esta cuenta.'
+        );
+    }
+
+    const resultado = verificarSegundoFactorConPayload(
+        usuario.mfa_secreto_cifrado,
+        codigo.trim()
+    );
+
+    // CP-11: Código inválido, vencido o ya usado -> incrementar intentos fallidos
+    if (!resultado.valido) {
+        await authRepository.registrarIntentoFallido(usuario.id_usuario);
+        console.warn(
+            `[Auth-MFA] Intento fallido de verificación en dos pasos para usuario: ${usuario.correo}`
+        );
+
+        throw crearError(
+            401,
+            resultado.motivo || 'Código de verificación incorrecto, vencido o ya utilizado.'
+        );
+    }
+
+    // Código válido: reiniciar intentos fallidos y actualizar secreto cifrado
+    await authRepository.reiniciarIntentosFallidos(usuario.id_usuario);
+
+    if (resultado.secretoActualizado) {
+        await authRepository.actualizarSecretoMfa(
+            usuario.id_usuario,
+            resultado.secretoActualizado
+        );
+    }
+
+    const perfil = await authRepository.buscarPerfilPorId(usuario.id_usuario);
+
+    // Emisión del token JWT completo con mfaVerificado = true
+    const token = signToken({
+        sub: usuario.id_usuario,
+        rol: usuario.rol,
+        mfaVerificado: true,
+    });
+
+    return {
+        token,
+        requiereMfa: false,
+        usuario: perfil,
+    };
+}
+
+/**
+ * HU-13: Desactiva MFA requiriendo la contraseña actual y código TOTP o de recuperación.
+ */
+async function desactivarMfa(idUsuario, { password, codigo }) {
+    if (!password || typeof password !== 'string') {
+        throw crearError(400, 'Debe ingresar su contraseña actual.');
+    }
+
+    if (!codigo || typeof codigo !== 'string' || !codigo.trim()) {
+        throw crearError(
+            400,
+            'Debe ingresar un código TOTP o código de recuperación para confirmar.'
+        );
+    }
+
+    const usuario = await authRepository.obtenerMfaInfo(idUsuario);
+
+    if (!usuario) {
+        throw crearError(404, 'Usuario no encontrado.');
+    }
+
+    if (usuario.mfa_habilitado !== 1) {
+        throw crearError(400, 'La verificación en dos pasos no está activa.');
+    }
+
+    const passwordValida = await verifyPassword(password, usuario.password_hash);
+    if (!passwordValida) {
+        throw crearError(401, 'Contraseña incorrecta.');
+    }
+
+    const resCodigo = verificarSegundoFactorConPayload(
+        usuario.mfa_secreto_cifrado,
+        codigo.trim()
+    );
+
+    if (!resCodigo.valido) {
+        throw crearError(401, resCodigo.motivo || 'Código de seguridad incorrecto.');
+    }
+
+    await authRepository.desactivarMfa(idUsuario);
+
+    return {
+        message: 'Verificación en dos pasos desactivada exitosamente.',
+        mfaHabilitado: false,
+    };
+}
+
 module.exports = {
     registrarEmprendedor,
     iniciarSesion,
     obtenerPerfilActual,
+    iniciarConfiguracionMfa,
+    confirmarActivacionMfa,
+    verificarSegundoFactor,
+    desactivarMfa,
 };

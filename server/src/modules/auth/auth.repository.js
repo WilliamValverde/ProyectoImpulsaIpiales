@@ -7,6 +7,7 @@ const COLUMNAS_PUBLICAS = `
     rol,
     estado,
     mfa_habilitado AS mfaHabilitado,
+    mfa_configurado_en AS mfaConfiguradoEn,
     fecha_registro
 `;
 
@@ -29,6 +30,8 @@ async function buscarParaLogin(correo) {
             rol,
             estado,
             mfa_habilitado,
+            mfa_secreto_cifrado,
+            mfa_configurado_en,
             intentos_login_fallidos,
             bloqueado_hasta
         FROM usuarios
@@ -74,6 +77,69 @@ async function buscarPerfilPorId(idUsuario) {
     return rows[0] || null;
 }
 
+async function obtenerMfaInfo(idUsuario) {
+    const [rows] = await pool.execute(
+        `SELECT
+            id_usuario,
+            correo,
+            password_hash,
+            rol,
+            estado,
+            mfa_habilitado,
+            mfa_secreto_cifrado,
+            mfa_configurado_en,
+            intentos_login_fallidos,
+            bloqueado_hasta
+         FROM usuarios
+         WHERE id_usuario = ?
+         LIMIT 1`,
+        [idUsuario]
+    );
+
+    return rows[0] || null;
+}
+
+async function guardarSecretoMfa(idUsuario, secretoCifrado) {
+    await pool.execute(
+        `UPDATE usuarios
+         SET mfa_secreto_cifrado = ?,
+             mfa_habilitado = 0
+         WHERE id_usuario = ?`,
+        [secretoCifrado, idUsuario]
+    );
+}
+
+async function activarMfa(idUsuario, secretoCifrado) {
+    await pool.execute(
+        `UPDATE usuarios
+         SET mfa_habilitado = 1,
+             mfa_secreto_cifrado = ?,
+             mfa_configurado_en = NOW()
+         WHERE id_usuario = ?`,
+        [secretoCifrado, idUsuario]
+    );
+}
+
+async function desactivarMfa(idUsuario) {
+    await pool.execute(
+        `UPDATE usuarios
+         SET mfa_habilitado = 0,
+             mfa_secreto_cifrado = NULL,
+             mfa_configurado_en = NULL
+         WHERE id_usuario = ?`,
+        [idUsuario]
+    );
+}
+
+async function actualizarSecretoMfa(idUsuario, secretoCifrado) {
+    await pool.execute(
+        `UPDATE usuarios
+         SET mfa_secreto_cifrado = ?
+         WHERE id_usuario = ?`,
+        [secretoCifrado, idUsuario]
+    );
+}
+
 async function crearUsuario({ nombre, correo, passwordHash }) {
     // rol y estado los asigna MySQL por defecto ('emprendedor' y 'activo').
     const [resultado] = await pool.execute(
@@ -90,5 +156,10 @@ module.exports = {
     registrarIntentoFallido,
     reiniciarIntentosFallidos,
     buscarPerfilPorId,
+    obtenerMfaInfo,
+    guardarSecretoMfa,
+    activarMfa,
+    desactivarMfa,
+    actualizarSecretoMfa,
     crearUsuario,
 };

@@ -1,54 +1,104 @@
 <main class="login">
-    <h1>Iniciar sesión</h1>
-    <p class="intro">Accede a tu panel para gestionar tu emprendimiento en Impulsa Ipiales.</p>
+    @if (!pasoMfa()) {
+        <h1>Iniciar sesión</h1>
+        <p class="intro">Accede a tu panel para gestionar tu emprendimiento en Impulsa Ipiales.</p>
 
-    @if (errorServidor()) {
-        <div class="alerta alerta-error" role="alert">{{ errorServidor() }}</div>
-    }
-    @if (infoMfa()) {
-        <div class="alerta alerta-info" role="status">{{ infoMfa() }}</div>
-    }
+        @if (errorServidor()) {
+            <div class="alerta alerta-error" role="alert">{{ errorServidor() }}</div>
+        }
+        @if (infoMfa()) {
+            <div class="alerta alerta-info" role="status">{{ infoMfa() }}</div>
+        }
 
-    <form [formGroup]="form" (ngSubmit)="enviar()" novalidate>
-        <div class="campo">
-            <label for="correo">Correo electrónico</label>
-            <input
-                id="correo"
-                type="email"
-                formControlName="correo"
-                autocomplete="email"
-                placeholder="ejemplo@correo.com"
-            />
-            @if (invalido('correo')) {
-                <small class="error">Ingresa un correo electrónico válido.</small>
+        <form [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+            <div class="campo">
+                <label for="correo">Correo electrónico</label>
+                <input
+                    id="correo"
+                    type="email"
+                    formControlName="correo"
+                    autocomplete="email"
+                    placeholder="ejemplo@correo.com"
+                />
+                @if (invalido('correo')) {
+                    <small class="error">Ingresa un correo electrónico válido.</small>
+                }
+            </div>
+
+            <div class="campo">
+                <label for="password">Contraseña</label>
+                <input
+                    id="password"
+                    type="password"
+                    formControlName="password"
+                    autocomplete="current-password"
+                    placeholder="••••••••"
+                />
+                @if (invalido('password')) {
+                    <small class="error">La contraseña es obligatoria.</small>
+                }
+            </div>
+
+            <button type="submit" [disabled]="cargando()">
+                {{ cargando() ? 'Iniciando sesión...' : 'Iniciar sesión' }}
+            </button>
+        </form>
+
+        <p class="enlace-alternativo">
+            ¿Aún no tienes una cuenta? <a routerLink="/registro">Regístrate aquí</a>
+        </p>
+
+        <p class="volver">
+            <a routerLink="/">Volver al inicio</a>
+        </p>
+    } @else {
+        <div class="paso-mfa-contenedor">
+            <div class="mfa-icono">🛡️</div>
+            <h1>Verificación en dos pasos</h1>
+            <p class="intro">
+                @if (nombreUsuarioMfa()) {
+                    <span>Hola, <strong>{{ nombreUsuarioMfa() }}</strong>. </span>
+                }
+                Ingresa el código temporal de 6 dígitos de tu aplicación autenticadora (Google o Microsoft Authenticator) o tu código de recuperación de emergencia.
+            </p>
+
+            @if (errorServidor()) {
+                <div class="alerta alerta-error" role="alert">{{ errorServidor() }}</div>
             }
-        </div>
-
-        <div class="campo">
-            <label for="password">Contraseña</label>
-            <input
-                id="password"
-                type="password"
-                formControlName="password"
-                autocomplete="current-password"
-                placeholder="••••••••"
-            />
-            @if (invalido('password')) {
-                <small class="error">La contraseña es obligatoria.</small>
+            @if (infoMfa()) {
+                <div class="alerta alerta-info" role="status">{{ infoMfa() }}</div>
             }
+
+            <form [formGroup]="formMfa" (ngSubmit)="verificarMfa()" novalidate>
+                <div class="campo">
+                    <label for="codigoMfa">Código de verificación o de recuperación</label>
+                    <input
+                        id="codigoMfa"
+                        type="text"
+                        formControlName="codigo"
+                        autocomplete="one-time-code"
+                        placeholder="Ej. 123456 o XXXX-XXXX-XXXX-XXXX"
+                        class="input-codigo"
+                        autofocus
+                    />
+                    @if (invalidoMfa('codigo')) {
+                        <small class="error">Ingresa el código de 6 dígitos o tu código de recuperación.</small>
+                    }
+                </div>
+
+                <button type="submit" [disabled]="cargando()">
+                    {{ cargando() ? 'Verificando...' : 'Confirmar acceso' }}
+                </button>
+
+                <button
+                    type="button"
+                    class="btn-cancelar"
+                    (click)="volverALogin()"
+                    [disabled]="cargando()"
+                >
+                    Volver a ingresar credenciales
+                </button>
+            </form>
         </div>
-
-        <button type="submit" [disabled]="cargando()">
-            {{ cargando() ? 'Iniciando sesión...' : 'Iniciar sesión' }}
-        </button>
-    </form>
-
-    <p class="enlace-alternativo">
-        ¿Aún no tienes una cuenta? <a routerLink="/registro">Regístrate aquí</a>
-    </p>
-
-    <p class="volver">
-        <a routerLink="/">Volver al inicio</a>
-    </p>
+    }
 </main>
-
