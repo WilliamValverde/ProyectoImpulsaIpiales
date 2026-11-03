@@ -19,9 +19,9 @@ Verificar que el MVP funciona de punta a punta y que los controles de acceso, mo
 | CP-01 | Registro con datos válidos | La cuenta se crea y el hash se guarda. | HU-01 |
 | CP-02 | Registro con correo ya utilizado | Se rechaza sin crear otra cuenta. | HU-01 |
 | CP-03 | Registro con campos obligatorios vacíos | Se informa la validación y no se persiste el registro. | HU-01 |
-| CP-04 | Inicio de sesión con credenciales válidas | Se inicia el flujo de autenticación correspondiente. | HU-02 |
-| CP-05 | Inicio de sesión con contraseña incorrecta | Se deniega el acceso con mensaje genérico. | HU-02 |
-| CP-06 | Acceso a endpoint protegido sin autenticación | Se responde `401 Unauthorized`. | HU-02/RNF-02 |
+| CP-04 | Inicio de sesión con credenciales válidas | Se inicia el flujo de autenticación correspondiente (`200 OK`, emisión de token y datos de usuario). | HU-02 |
+| CP-05 | Inicio de sesión con contraseña incorrecta | Se deniega el acceso con mensaje genérico (`401 Unauthorized`) e incrementa `intentos_login_fallidos`. | HU-02 |
+| CP-06 | Acceso a endpoint protegido sin autenticación | Se responde `401 Unauthorized` (`message: 'No autorizado. Inicie sesión para continuar.'`). | HU-02/RNF-02 |
 | CP-07 | Emprendedor intenta actualizar negocio ajeno | Se deniega la operación (`403` o respuesta equivalente sin fuga de datos). | HU-04/RNF-02 |
 | CP-08 | Creación de publicación propia | Se persiste con propietario y estado inicial correcto. | HU-05 |
 | CP-09 | Publicación pendiente consultada desde catálogo | No se devuelve en la lista pública. | HU-05/HU-09 |
@@ -47,6 +47,17 @@ Para evaluar utilidad y usabilidad, preparar tareas como:
 
 Registrar tasa de finalización de tareas, errores observados y comentarios. Definir antes de la prueba el número de participantes, el procedimiento y los criterios de éxito; no inventar resultados. Las visualizaciones de página no son, por sí solas, evidencia de aumento de ventas.
 
-## 5. Evidencias
+## 5. Evidencias y ejecución
 
 Para cada caso registrar versión/commit probado, datos de prueba, pasos, resultado esperado, resultado observado y estado (aprobado/fallido/pendiente). Usar cuentas y datos ficticios en las pruebas; nunca incluir contraseñas reales, secretos TOTP ni tokens en las evidencias.
+
+### Resultados de pruebas ejecutadas (HU-01 y HU-02)
+
+| Caso | Endpoint / Flujo | Entrada de prueba | Resultado esperado | Resultado obtenido | Estado |
+|---|---|---|---|---|---|
+| **CP-01** | `POST /api/v1/auth/registro` | Nombre, correo único, contraseña válida | `201 Created`, usuario persistido con hash `scrypt` | `201 Created`, usuario registrado correctamente | **Aprobado** |
+| **CP-02** | `POST /api/v1/auth/registro` | Correo ya registrado | `409 Conflict`, mensaje de duplicidad | `409 Conflict`, mensaje de correo duplicado | **Aprobado** |
+| **CP-03** | `POST /api/v1/auth/registro` | Campos vacíos o contraseña débil | `400 Bad Request`, validación informativa | `400 Bad Request`, validación informativa | **Aprobado** |
+| **CP-04** | `POST /api/v1/auth/login` | Correo y contraseña correctos | `200 OK`, emisión de JWT HS256, `requiereMfa: false`, datos del perfil público | `200 OK`, token emitido, perfil autenticado y redirección al panel | **Aprobado** |
+| **CP-05** | `POST /api/v1/auth/login` | Correo registrado pero contraseña inválida | `401 Unauthorized` con mensaje genérico `"Correo electrónico o contraseña incorrectos."` e incremento de `intentos_login_fallidos` | `401 Unauthorized` genérico, sin revelar existencia, registro de fallo y reseteo de inputs en cliente | **Aprobado** |
+| **CP-06** | `GET /api/v1/auth/perfil` | Petición sin cabecera `Authorization` o token manipulado/expirado | `401 Unauthorized` con `{ message: 'No autorizado. Inicie sesión para continuar.' }` | `401 Unauthorized` con el mensaje exacto esperado | **Aprobado** |

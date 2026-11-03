@@ -1,0 +1,163 @@
+.panel {
+    max-width: 800px;
+    margin: 2rem auto;
+    padding: 1.5rem;
+    font-family: system-ui, sans-serif;
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #e5e7eb;
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.5rem;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.panel-header h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    color: #111827;
+}
+
+.subtitulo {
+    margin: 0.25rem 0 0;
+    color: #4b5563;
+}
+
+.btn-logout {
+    padding: 0.55rem 1.2rem;
+    border: 1px solid #dc2626;
+    background: #fff;
+    color: #dc2626;
+    font-weight: 600;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.btn-logout:hover:not(:disabled) {
+    background: #dc2626;
+    color: #fff;
+}
+
+.btn-logout:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.tarjeta {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.tarjeta h2 {
+    margin-top: 0;
+    margin-bottom: 1rem;
+    font-size: 1.25rem;
+    color: #1f2937;
+}
+
+.grid-datos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.25rem;
+}
+
+.dato {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.etiqueta {
+    font-size: 0.85rem;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.valor {
+    font-size: 1rem;
+    color: #111827;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.25rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    width: fit-content;
+}
+
+.badge-rol {
+    background: #e0e7ff;
+    color: #3730a3;
+    text-transform: capitalize;
+}
+
+.badge-estado {
+    background: #dcfce7;
+    color: #166534;
+    text-transform: capitalize;
+}
+
+.emprendimiento-placeholder {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+    background: #f9fafb;
+    border: 2px dashed #d1d5db;
+}
+
+.placeholder-icono {
+    font-size: 2.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.placeholder-texto {
+    max-width: 550px;
+    margin: 0.5rem auto 1.5rem;
+    color: #4b5563;
+    line-height: 1.5;
+}
+
+.btn-secundario {
+    padding: 0.65rem 1.25rem;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #f3f4f6;
+    color: #9ca3af;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: not-allowed;
+}
+
+.cargando {
+    text-align: center;
+    color: #6b7280;
+    padding: 2rem;
+}
+
+@media (max-width: 600px) {
+    .panel {
+        margin: 0;
+        padding: 1rem;
+    }
+
+    .panel-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .btn-logout {
+        width: 100%;
+    }
+}
+

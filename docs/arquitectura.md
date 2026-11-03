@@ -40,43 +40,52 @@ Estructura acordada dentro de `client/src/app/`:
 ```text
 app/
 ├── core/          # capacidades transversales: autenticación, guards, interceptores, API
+│   ├── auth/          # AuthService: gestión de sesión con signals y sessionStorage
+│   ├── guards/        # authGuard: protección funcional de rutas privadas (/panel)
+│   └── interceptors/  # authInterceptor: inyección funcional de Authorization: Bearer
 ├── shared/        # componentes UI reutilizables
 ├── layout/        # estructura visual pública, emprendedor y administrador
 ├── features/
 │   ├── home/
-│   ├── catalog/
-│   ├── auth/
-│   ├── dashboard/
+│   ├── catalog/       # CategoriasPageComponent y catálogo inicial
+│   ├── auth/          # RegistroPageComponent, LoginPageComponent, AuthApiService, modelos
+│   ├── dashboard/     # PanelPageComponent: vista protegida del emprendedor
 │   ├── emprendimientos/
 │   ├── publicaciones/
 │   ├── moderacion/
 │   └── estadisticas/
-├── app.config.ts
-├── app.routes.ts
-├── app.ts
-├── app.html
+├── app.config.ts  # Configuración global de proveedores (HttpClient con authInterceptor, router)
+├── app.routes.ts  # Rutas /, /registro, /login y /panel (protegida con authGuard)
+├── app.ts         # Componente raíz con enlace reactivo a AuthService
+├── app.html       # Barra de navegación condicional (sesión activa/inactiva) y router-outlet
 └── app.css
 ```
 
-Angular CLI puede generar `app.ts`, `app.html` y `app.css` (sin sufijo `component`), según la convención seleccionada. Se deben conservar los nombres generados. `app.config.ts` configura proveedores, `app.routes.ts` define la navegación y `provideHttpClient()` habilita el cliente HTTP.
+Angular CLI puede generar `app.ts`, `app.html` y `app.css` (sin sufijo `component`), según la convención seleccionada. Se deben conservar los nombres generados. `app.config.ts` configura proveedores, `app.routes.ts` define la navegación y `provideHttpClient(withInterceptors([authInterceptor]))` habilita el cliente HTTP con soporte de cabecera `Authorization: Bearer <token>`.
 
-La carpeta `features` agrupa el código por funcionalidad; dentro de cada feature se podrán agrupar páginas, componentes, modelos y servicios de acceso a API relacionados. No es necesario crear todas las subcarpetas hasta que existan archivos que las justifiquen.
+La carpeta `features` agrupa el código por funcionalidad; dentro de cada feature se agrupan páginas, componentes, modelos y servicios de acceso a API relacionados.
 
 ## 4. Backend Node.js + Express
 
 ```text
 server/src/
 ├── config/
-│   └── env.js
+│   └── env.js           # Variables de entorno validadas (DB, puerto, JWT, etc.)
 ├── database/
-│   └── pool.js
+│   └── pool.js          # Pool de conexiones mysql2/promise
 ├── middlewares/
-│   ├── authenticate.js
-│   ├── authorize-role.js
-│   ├── error-handler.js
-│   └── not-found.js
+│   ├── authenticate.js  # Verificación nativa JWT HS256 y MFA para operaciones de gestión
+│   ├── authorize-role.js # Autorización basada en roles (RBAC)
+│   ├── error-handler.js # Manejador centralizado de errores sin fuga de detalles internos
+│   └── not-found.js     # Captura de rutas no coincidentes (404)
 ├── modules/
 │   ├── auth/
+│   │   ├── auth.controller.js  # Controladores de registro, login, perfil y logout
+│   │   ├── auth.repository.js  # Consultas SQL (login, perfil, bloqueo por intentos)
+│   │   ├── auth.routes.js      # Rutas /registro, /login, /perfil, /logout con rate-limiting
+│   │   ├── auth.service.js     # Reglas de negocio (scrypt, control de intentos, MFA)
+│   │   ├── jwt.util.js         # Utilidad JWT HS256 nativa con node:crypto y base64url
+│   │   └── password.util.js    # Utilidad scrypt nativa con node:crypto
 │   ├── emprendimientos/
 │   ├── publicaciones/
 │   ├── categorias/
@@ -89,7 +98,7 @@ server/src/
 └── server.js
 ```
 
-Dentro de cada módulo funcional se utilizarán, cuando la funcionalidad lo requiera:
+Dentro de cada módulo funcional se utilizan:
 
 - `*.routes.js`: endpoints y middleware por ruta.
 - `*.controller.js`: transforma solicitudes HTTP en llamadas al servicio y prepara la respuesta.
@@ -98,14 +107,12 @@ Dentro de cada módulo funcional se utilizarán, cuando la funcionalidad lo requ
 
 Responsabilidades transversales:
 
-- `config/env.js`: carga y valida las variables de entorno.
+- `config/env.js`: carga y valida las variables de entorno, incluyendo `jwt: { secret, expiresInSeconds }`.
 - `database/pool.js`: administra el pool `mysql2/promise`.
 - `middlewares/`: autenticación, autorización, errores y rutas inexistentes.
 - `routes/index.js`: reúne las rutas funcionales.
 - `app.js`: configura Express, CORS, Helmet, JSON y rutas.
 - `server.js`: verifica que MySQL responde e inicia el servidor HTTP.
-
-Los módulos que aún no se desarrollan pueden permanecer sin archivos internos; no se deben crear capas vacías solo por completar el árbol.
 
 ## 5. Base de datos
 
@@ -117,35 +124,35 @@ Los scripts SQL se mantienen en la raíz del repositorio, en `database/`:
 
 El esquema inicial incluye usuarios, categorías de emprendimientos, categorías de publicaciones, emprendimientos, productos/servicios, políticas, aceptaciones, reportes, acciones de moderación y visualizaciones. El detalle está en [modelo-datos.md](modelo-datos.md).
 
-Por el momento, las migraciones se ejecutan de forma manual en MySQL Workbench; no se ha incorporado un ejecutor de migraciones desde Node.js. Una vez que una migración se comparta y aplique en el equipo, los cambios posteriores deben agregarse en archivos nuevos numerados, no modificando silenciosamente una migración ya utilizada.
-
 ## 6. API y convenciones
 
 - Prefijo de la API: `/api/v1`.
 - Formato de intercambio: JSON.
 - Ruta de comprobación: `GET /api/v1/health`.
-- Endpoints iniciales implementados:
+- Endpoints implementados:
   - `GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones` (catálogo).
   - `POST /api/v1/auth/registro` (HU-01: registro de emprendedor con limitador de tasa `express-rate-limit` y hash `scrypt`).
-- Códigos HTTP: utilizar códigos semánticos (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `422` y `500`, según corresponda).
+  - `POST /api/v1/auth/login` (HU-02: autenticación de usuario con rate limiting, verificación de contraseña con `scrypt`, control de intentos fallidos con bloqueo temporal a los 5 intentos durante 15 minutos, validación de estado activo y emisión de JWT HS256 con soporte MFA).
+  - `GET /api/v1/auth/perfil` (HU-02: consulta de datos del usuario autenticado; protegido con `authenticate.js`).
+  - `POST /api/v1/auth/logout` (HU-02: cierre de sesión; protegido con `authenticate.js`).
+- Códigos HTTP: utilizar códigos semánticos (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `429` y `500`).
 - Los endpoints privados deben comprobar la identidad del usuario y la propiedad del recurso en el backend.
 - Las consultas SQL deben ser parametrizadas.
 - Las respuestas de error no deben incluir contraseñas, secretos, tokens ni detalles internos en producción.
 
-Los contratos concretos de cada endpoint deben documentarse al implementarlo para que Angular y Express compartan nombres y formatos.
+## 7. Seguridad implementada
 
-## 7. Seguridad prevista
-
-- Almacenar contraseñas como hashes con un algoritmo apropiado (no cifrado reversible ni texto plano).
-- Incorporar JWT para la autenticación y autorización del backend; su emisión, transporte, expiración y renovación se definirán antes de desarrollar el módulo.
-- Añadir segundo factor TOTP para las cuentas que administren contenidos, según la política que valide el equipo con el docente.
-- No aceptar el rol de administrador enviado por el formulario público de registro.
-- Aplicar middleware de autenticación y autorización, además de verificar la propiedad de cada recurso.
-- Mantener los secretos en `server/.env`, ignorado por Git.
-- CORS debe permitir solo el origen frontend configurado. CORS no sustituye autorización.
-- Aplicar medidas coherentes con el mecanismo de token elegido: si se usan cookies, configurar `credentials` y protección CSRF; si se utiliza `Authorization: Bearer`, no activar credenciales de cookies sin necesitarlas.
-- Ocultar por defecto publicaciones pendientes, rechazadas u ocultas.
-- Registrar las decisiones de moderación sin guardar secretos de autenticación en logs.
+- Almacenamiento de contraseñas con hash nativo `scrypt` (`password.util.js`).
+- Emisión y verificación de tokens de autenticación JWT HS256 nativos usando exclusivamente `node:crypto` (`jwt.util.js`) con codificación `base64url` y comparación en tiempo constante (`timingSafeEqual`).
+- Mitigación de fuerza bruta en inicio de sesión:
+  - Limitador de tasa HTTP por IP (`express-rate-limit` a 10 peticiones cada 15 min).
+  - Bloqueo por cuenta en base de datos: tras 5 intentos fallidos consecutivos, `bloqueado_hasta = DATE_ADD(NOW(), INTERVAL 15 MINUTE)`.
+  - Mensaje genérico `"Correo electrónico o contraseña incorrectos."` en credenciales inválidas para evitar enumeración de usuarios.
+- Protección de endpoints de gestión con middleware `authenticate.js`:
+  - Extracción y validación de cabecera `Authorization: Bearer <token>`.
+  - Verificación de expiración y de reclamo `mfaVerificado === true` para habilitar acciones de gestión (RNF-03).
+- Autorización por rol (`authorize-role.js`): valida que el rol autenticado tenga los privilegios requeridos para el recurso.
+- Secretos configurados de manera segura en `server/.env`, excluido de control de versiones.
 
 ## 8. Flujo de publicación y moderación
 
@@ -156,17 +163,19 @@ Los contratos concretos de cada endpoint deben documentarse al implementarlo par
 5. El catálogo público devuelve solo contenido cuyo estado sea `publicado`.
 6. Los visitantes pueden reportar un perfil o publicación; el reporte se revisa mediante el módulo de moderación.
 
-La necesidad de aprobación previa de cada publicación debe validarse con el docente. Este flujo se propone para el MVP por la preocupación expresada sobre contenidos indebidos.
-
 ## 9. Estado actual conocido
 
-Según el avance informado por el equipo y el estado verificado del proyecto:
+Según el avance verificado del proyecto:
 
-- Se encuentra implementada y verificada la estructura inicial de carpetas y base técnica en `client/` (Angular) y `server/` (Node.js + Express).
+- Se encuentra implementada y verificada la estructura base en `client/` (Angular) y `server/` (Node.js + Express).
 - El backend responde correctamente al endpoint de salud `GET /api/v1/health`.
-- Se corrigieron las vulnerabilidades reportadas inicialmente por `npm audit`.
-- La base de datos `impulsa_ipiales` está creada e inicializada en la instancia local con sus 10 tablas iniciales mediante la migración `001_initial_schema.sql` y las semillas de categorías cargadas desde `seeds.sql`.
-- Los endpoints `GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones` están implementados en el backend, verificados y conectados con la aplicación Angular.
-- Se encuentra implementado y verificado el endpoint `POST /api/v1/auth/registro` (HU-01) para registro de emprendedores, incorporando hash criptográfico nativo con `node:crypto` (`scrypt`), rate limiting con `express-rate-limit`, validaciones en backend y frontend (Angular) y manejo seguro de respuestas y errores.
-- El repositorio remoto se encuentra creado y publicado en GitHub (`ProyectoImpulsaIpiales`).
-- El inicio de sesión (HU-02), autenticación y autorización con JWT, segundo factor TOTP, gestión de emprendimientos y publicaciones, moderación, reportes y métricas siguen pendientes de implementación y no deben documentarse como funcionalidades ya implementadas hasta que sean desarrolladas y probadas.
+- La base de datos `impulsa_ipiales` está creada e inicializada en la instancia local con sus 10 tablas iniciales.
+- Catálogo de categorías disponible (`GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones`).
+- Registro de emprendedores implementado y verificado (HU-01: `POST /api/v1/auth/registro`).
+- **Inicio de sesión y autenticación implementados y verificados (HU-02):**
+  - Endpoints backend: `POST /api/v1/auth/login`, `GET /api/v1/auth/perfil` y `POST /api/v1/auth/logout`.
+  - Utilidad JWT HS256 nativa en `jwt.util.js` con `node:crypto`.
+  - Mitigación de ataques de fuerza bruta en base de datos (conteo de fallos y bloqueo temporal tras 5 intentos).
+  - Middlewares transversales `authenticate.js` y `authorize-role.js`.
+  - Frontend Angular: `AuthService` (signals, `sessionStorage`), `authInterceptor`, `authGuard`, vista de login (`/login`) con limpieza obligatoria de formulario ante error y panel protegido del emprendedor (`/panel`).
+- Pendiente para siguientes historias: segundo factor TOTP (HU-13), registro de emprendimiento (HU-03), gestión de productos y servicios (HU-05 a HU-07), moderación y métricas.
