@@ -1,4 +1,4 @@
--- Categorías iniciales para desarrollo local.
+-- Categorías y políticas iniciales para desarrollo local.
 -- Compatible con el esquema de migrations/001_initial_schema.sql.
 -- Puede ejecutarse repetidamente: actualiza la descripción de categorías existentes
 -- y las deja activas, sin utilizar VALUES() en ON DUPLICATE KEY UPDATE.
@@ -46,4 +46,12 @@ ON DUPLICATE KEY UPDATE
   END,
   activa = 1;
 
--- Este archivo solo carga categorías; no crea usuarios, emprendedores ni administradores.
+-- Semilla de política de publicación vigente (HU-14)
+INSERT IGNORE INTO politicas_publicacion (version, contenido, estado, vigente_desde) VALUES (
+  '1.0',
+  'Política de Publicación de Impulsa Ipiales (Versión 1.0): Al registrar su emprendimiento y publicar productos o servicios en la plataforma, usted se compromete a suministrar información veraz, clara y verificable. Queda estrictamente prohibido publicar contenido engañoso, suplantación de identidad o de marcas, spam o publicaciones repetitivas no deseadas, contenido ofensivo o discriminatorio, ofertas de productos o actividades ilícitas, así como cualquier material que infrinja derechos de autor o propiedad intelectual de terceros. El incumplimiento de estas normas dará lugar a la moderación, ocultamiento o retiro definitivo de las publicaciones y posibles sanciones sobre la cuenta.',
+  'vigente',
+  NOW()
+);
+
+-- Este archivo carga categorías y la política inicial; no crea usuarios, emprendedores ni administradores.
