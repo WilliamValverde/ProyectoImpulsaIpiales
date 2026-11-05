@@ -5,6 +5,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { MfaConfiguracionData } from '../../../auth/models/auth.model';
+import {
+    PoliticaPublicacion,
+    PoliticasService,
+} from '../../data-access/politicas.service';
 
 @Component({
     selector: 'app-panel-page',
@@ -15,10 +19,18 @@ import { MfaConfiguracionData } from '../../../auth/models/auth.model';
 })
 export class PanelPageComponent implements OnInit {
     private readonly fb = inject(FormBuilder);
+    private readonly politicasService = inject(PoliticasService);
     readonly authService = inject(AuthService);
 
     readonly cerrandoSesion = signal(false);
     readonly usuario = this.authService.usuario;
+
+    // Estados para aceptación de políticas de publicación (HU-14)
+    readonly cargandoPolitica = signal(true);
+    readonly politicaAceptada = signal(false);
+    readonly politicaVigente = signal<PoliticaPublicacion | null>(null);
+    readonly aceptandoPolitica = signal(false);
+    readonly errorPolitica = signal<string | null>(null);
 
     // Estados para la gestión de MFA (HU-13)
     readonly configurandoMfa = signal(false);
@@ -44,6 +56,69 @@ export class PanelPageComponent implements OnInit {
                 if (err?.status === 401 || err?.status === 403) {
                     this.authService.limpiarSesion();
                 }
+            },
+        });
+
+        this.verificarEstadoPolitica();
+    }
+
+    verificarEstadoPolitica(): void {
+        this.cargandoPolitica.set(true);
+        this.errorPolitica.set(null);
+
+        this.politicasService.obtenerEstadoAceptacion().subscribe({
+            next: (res) => {
+                if (res.data.aceptada) {
+                    this.politicaAceptada.set(true);
+                    this.cargandoPolitica.set(false);
+                    return;
+                }
+
+                this.politicaAceptada.set(false);
+                this.cargarPoliticaVigente();
+            },
+            error: (err: HttpErrorResponse) => {
+                this.cargandoPolitica.set(false);
+                this.errorPolitica.set(
+                    err.error?.message ??
+                    'No fue posible verificar el estado de aceptación de las políticas.'
+                );
+            },
+        });
+    }
+
+    private cargarPoliticaVigente(): void {
+        this.politicasService.obtenerVigente().subscribe({
+            next: (res) => {
+                this.politicaVigente.set(res.data);
+                this.cargandoPolitica.set(false);
+            },
+            error: (err: HttpErrorResponse) => {
+                this.cargandoPolitica.set(false);
+                this.errorPolitica.set(
+                    err.error?.message ??
+                    'No fue posible obtener la política de publicación vigente.'
+                );
+            },
+        });
+    }
+
+    aceptarPolitica(): void {
+        const politica = this.politicaVigente();
+        this.aceptandoPolitica.set(true);
+        this.errorPolitica.set(null);
+
+        this.politicasService.aceptarPolitica(politica?.id_politica).subscribe({
+            next: () => {
+                this.aceptandoPolitica.set(false);
+                this.politicaAceptada.set(true);
+            },
+            error: (err: HttpErrorResponse) => {
+                this.aceptandoPolitica.set(false);
+                this.errorPolitica.set(
+                    err.error?.message ??
+                    'No fue posible registrar la aceptación de la política. Intente de nuevo.'
+                );
             },
         });
     }
