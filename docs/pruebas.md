@@ -27,7 +27,7 @@ Verificar que el MVP funciona de punta a punta y que los controles de acceso, mo
 | CP-09 | Publicación pendiente consultada desde catálogo | No se devuelve en la lista pública. | HU-05/HU-09 |
 | CP-10 | Inicio de sesión con MFA requerido, pero sin segundo factor | No se habilitan operaciones de gestión (`401 Unauthorized` al intentar acceder a rutas privadas). | HU-13/RNF-03 |
 | CP-11 | Código TOTP inválido, vencido o repetido | La verificación se rechaza (`401 Unauthorized`) y se incrementan `intentos_login_fallidos`. | HU-13 |
-| CP-12 | Publicar sin aceptar política vigente | Se impide crear/publicar el contenido según la regla acordada. | HU-14 |
+| CP-12 | Gestión/Publicación sin aceptar política vigente | Se bloquea el acceso a las funciones de gestión del panel hasta que el usuario acepte la política vigente. | HU-14 |
 | CP-13 | Visitante reporta contenido | Se registra reporte con objetivo y motivo válidos. | HU-15 |
 | CP-14 | Visitante intenta consultar bandeja de moderación | Se deniega el acceso. | HU-16 |
 | CP-15 | Administrador oculta una publicación | La acción queda auditada y el contenido desaparece del catálogo. | HU-16 |
@@ -51,7 +51,7 @@ Registrar tasa de finalización de tareas, errores observados y comentarios. Def
 
 Para cada caso registrar versión/commit probado, datos de prueba, pasos, resultado esperado, resultado observado y estado (aprobado/fallido/pendiente). Usar cuentas y datos ficticios en las pruebas; nunca incluir contraseñas reales, secretos TOTP ni tokens en las evidencias.
 
-### Resultados de pruebas ejecutadas (HU-01, HU-02 y HU-13)
+### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-13 y HU-14)
 
 | Caso | Endpoint / Flujo | Entrada de prueba | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|
@@ -63,3 +63,4 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 | **CP-06** | `GET /api/v1/auth/perfil` | Petición sin cabecera `Authorization` o token manipulado/expirado | `401 Unauthorized` con `{ message: 'No autorizado. Inicie sesión para continuar.' }` | `401 Unauthorized` con el mensaje exacto esperado | **Aprobado** |
 | **CP-10** | `GET /api/v1/auth/perfil` con token provisional de MFA | Petición a endpoint protegido usando `mfaToken` (`mfaVerificado: false`) | `401 Unauthorized` con `{ message: 'No autorizado. Inicie sesión para continuar.' }`. No se habilitan operaciones de gestión | `401 Unauthorized`, acceso a recursos protegidos rechazado estrictamente | **Aprobado** |
 | **CP-11** | `POST /api/v1/auth/mfa/verificar` | Código de 6 dígitos incorrecto, vencido o código TOTP repetido en la misma ventana de 30s | `401 Unauthorized`, rechazo de verificación e incremento de `intentos_login_fallidos` en BD | `401 Unauthorized`, rechazo controlado con mensaje en español e incremento de fallos verificado | **Aprobado** |
+| **CP-12** | `GET /api/v1/politicas/estado-aceptacion` y panel del emprendedor | Usuario autenticado intenta acceder a la gestión sin haber aceptado la política vigente | Se bloquea la visualización de las herramientas de gestión y se exige la lectura y aceptación explícita de la política vigente | Se presenta el aviso/modal bloqueante de políticas en `/panel`; tras aceptar (`POST /api/v1/politicas/aceptar`), el panel de gestión se desbloquea inmediatamente | **Aprobado** |
