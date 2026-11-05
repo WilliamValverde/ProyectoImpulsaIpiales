@@ -49,7 +49,7 @@ app/
 │   ├── home/
 │   ├── catalog/       # CategoriasPageComponent y catálogo inicial
 │   ├── auth/          # RegistroPageComponent, LoginPageComponent (con paso 2FA), AuthApiService, modelos
-│   ├── dashboard/     # PanelPageComponent: vista protegida del emprendedor con gestión 2FA
+│   ├── dashboard/     # PanelPageComponent: vista protegida del emprendedor con gestión 2FA y validación de políticas (PoliticasService)
 │   ├── emprendimientos/
 │   ├── publicaciones/
 │   ├── moderacion/
@@ -90,6 +90,11 @@ server/src/
 │   ├── emprendimientos/
 │   ├── publicaciones/
 │   ├── categorias/
+│   ├── politicas/
+│   │   ├── politicas.controller.js  # Controladores de consulta vigente, estado de aceptación y registro
+│   │   ├── politicas.repository.js  # Consultas SQL sobre politicas_publicacion y aceptaciones_politicas
+│   │   ├── politicas.routes.js      # Rutas /vigente, /estado-aceptacion y /aceptar
+│   │   └── politicas.service.js     # Reglas de negocio y registro idempotente de aceptación
 │   ├── reportes/
 │   ├── moderacion/
 │   └── estadisticas/
@@ -140,6 +145,9 @@ El esquema inicial incluye usuarios, categorías de emprendimientos, categorías
   - `POST /api/v1/auth/mfa/activar` (HU-13: activación de MFA confirmando código de 6 dígitos contra el secreto cifrado).
   - `POST /api/v1/auth/mfa/verificar` (HU-13: verificación de segundo factor en login con código TOTP o de recuperación, con rate limiting y bloqueo tras 5 intentos fallidos).
   - `POST /api/v1/auth/mfa/desactivar` (HU-13: desactivación de MFA exigiendo contraseña actual y código TOTP/recuperación).
+  - `GET /api/v1/politicas/vigente` (HU-14: consulta de la versión vigente de las políticas de publicación; disponible para consulta previa).
+  - `GET /api/v1/politicas/estado-aceptacion` (HU-14: consulta del estado de aceptación de la política vigente para el usuario autenticado; protegido con `authenticate.js`).
+  - `POST /api/v1/politicas/aceptar` (HU-14: registro idempotente de la aceptación de la política vigente por el usuario autenticado; protegido con `authenticate.js`).
 - Códigos HTTP: utilizar códigos semánticos (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `429` y `500`).
 - Los endpoints privados deben comprobar la identidad del usuario y la propiedad del recurso en el backend.
 - Las consultas SQL deben ser parametrizadas.
@@ -189,4 +197,8 @@ Según el avance verificado del proyecto:
   - Generación Base32 RFC 4648 nativa y cálculo TOTP RFC 6238 nativo.
   - Prevención de ataques de reproducción y código de recuperación único.
   - Frontend Angular: flujo de segundo factor en `/login` con limpieza de inputs ante fallos, y panel de seguridad en `/panel` con activación guiada, clave manual, enlace otpauth, código de recuperación y desactivación protegida.
+- **Aceptación de políticas de publicación implementada y verificada (HU-14):**
+  - Semilla inicial de políticas en `database/seeds.sql` con versión 1.0 en estado vigente (`politicas_publicacion`).
+  - Módulo backend `politicas/` (`politicas.repository.js`, `politicas.service.js`, `politicas.controller.js`, `politicas.routes.js`) con endpoints `GET /api/v1/politicas/vigente`, `GET /api/v1/politicas/estado-aceptacion` y `POST /api/v1/politicas/aceptar`.
+  - Integración en frontend Angular con servicio dedicado (`PoliticasService`) y control de acceso en `PanelPageComponent` que oculta y restringe las herramientas de gestión del emprendedor hasta que este lea y acepte explícitamente las políticas de publicación vigentes.
 - Pendiente para siguientes historias: registro de emprendimiento (HU-03), gestión de productos y servicios (HU-05 a HU-07), moderación y métricas.
