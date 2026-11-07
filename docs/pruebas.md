@@ -29,8 +29,8 @@ Verificar que el MVP funciona de punta a punta y que los controles de acceso, mo
 | CP-11 | Código TOTP inválido, vencido o repetido | La verificación se rechaza (`401 Unauthorized`) y se incrementan `intentos_login_fallidos`. | HU-13 |
 | CP-12 | Gestión/Publicación sin aceptar política vigente | Se bloquea el acceso a las funciones de gestión del panel hasta que el usuario acepte la política vigente. | HU-14 |
 | CP-13 | Visitante reporta contenido | Se registra reporte con objetivo y motivo válidos. | HU-15 |
-| CP-14 | Visitante intenta consultar bandeja de moderación | Se deniega el acceso. | HU-16 |
-| CP-15 | Administrador oculta una publicación | La acción queda auditada y el contenido desaparece del catálogo. | HU-16 |
+| CP-14 | Visitante o emprendedor intenta consultar bandeja de moderación | Se deniega el acceso (`401 Unauthorized` a visitante y `403 Forbidden` a rol emprendedor; redirección en cliente). | HU-16 |
+| CP-15 | Administrador aprueba u oculta una publicación | La acción se ejecuta en transacción, cambia el estado del contenido y queda auditada en `acciones_moderacion`. | HU-16 |
 | CP-16 | Se visita un perfil público | Se registra la vista según la regla de deduplicación definida. | HU-17 |
 | CP-17 | Un emprendedor consulta estadísticas | Solo se muestran datos de su propio negocio/publicaciones. | HU-18 |
 | CP-18 | El endpoint público recibe un parámetro malformado | Se responde con error controlado; no se filtra información interna. | RNF-01/RNF-08 |
@@ -51,7 +51,14 @@ Registrar tasa de finalización de tareas, errores observados y comentarios. Def
 
 Para cada caso registrar versión/commit probado, datos de prueba, pasos, resultado esperado, resultado observado y estado (aprobado/fallido/pendiente). Usar cuentas y datos ficticios en las pruebas; nunca incluir contraseñas reales, secretos TOTP ni tokens en las evidencias.
 
-### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-13 y HU-14)
+### Credenciales de prueba locales en `database/seeds.sql` (Exclusivas para desarrollo)
+
+> **Advertencia de seguridad:** Estas cuentas existen únicamente como semilla de desarrollo local para verificar los flujos de moderación (`HU-16`, `CP-14`, `CP-15`). Nunca deben utilizarse como accesos en entornos de producción.
+
+- **Administrador de prueba:** `admin@impulsa.local` / Contraseña: `Admin1234` (`rol = 'administrador'`)
+- **Emprendedor de prueba:** `emprendedor.demo@impulsa.local` / Contraseña: `Emprendedor1234` (`rol = 'emprendedor'`)
+
+### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-13, HU-14 y HU-16)
 
 | Caso | Endpoint / Flujo | Entrada de prueba | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|
@@ -64,3 +71,5 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 | **CP-10** | `GET /api/v1/auth/perfil` con token provisional de MFA | Petición a endpoint protegido usando `mfaToken` (`mfaVerificado: false`) | `401 Unauthorized` con `{ message: 'No autorizado. Inicie sesión para continuar.' }`. No se habilitan operaciones de gestión | `401 Unauthorized`, acceso a recursos protegidos rechazado estrictamente | **Aprobado** |
 | **CP-11** | `POST /api/v1/auth/mfa/verificar` | Código de 6 dígitos incorrecto, vencido o código TOTP repetido en la misma ventana de 30s | `401 Unauthorized`, rechazo de verificación e incremento de `intentos_login_fallidos` en BD | `401 Unauthorized`, rechazo controlado con mensaje en español e incremento de fallos verificado | **Aprobado** |
 | **CP-12** | `GET /api/v1/politicas/estado-aceptacion` y panel del emprendedor | Usuario autenticado intenta acceder a la gestión sin haber aceptado la política vigente | Se bloquea la visualización de las herramientas de gestión y se exige la lectura y aceptación explícita de la política vigente | Se presenta el aviso/modal bloqueante de políticas en `/panel`; tras aceptar (`POST /api/v1/politicas/aceptar`), el panel de gestión se desbloquea inmediatamente | **Aprobado** |
+| **CP-14** | `GET /api/v1/moderacion/*` y ruta `/moderacion` | Acceso sin sesión (visitante) o con token de rol `emprendedor` | Visitante recibe `401 Unauthorized` y es redirigido a `/login`; emprendedor recibe `403 Forbidden` (`No tiene permisos para realizar esta acción.`) y es redirigido a `/panel` por `adminGuard` | `401` y `403` verificados en backend; protección de ruta con `authGuard` + `adminGuard` verificada en Angular | **Aprobado** |
+| **CP-15** | `POST /api/v1/moderacion/acciones` | Administrador (`admin@impulsa.local`) ejecuta acción `ocultar` o `aprobar` sobre una publicación con detalle de auditoría | Transacción MySQL actualiza el estado en `productos_servicios`, inserta fila de auditoría en `acciones_moderacion` y resuelve el reporte si se vincula `idReporte` | `201 Created`, estado actualizado en BD, registro persistido en `acciones_moderacion` y visible en la pestaña Historial | **Aprobado** |

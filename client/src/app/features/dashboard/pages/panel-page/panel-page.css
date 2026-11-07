@@ -324,6 +324,86 @@ button:disabled {
 .alerta-exito { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
 .alerta-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 
+/* Tarjeta de Gestión y Moderación para Administradores (HU-16) */
+.admin-gestion-card {
+    border: 1px solid #bfdbfe;
+    background: #f8fafc;
+}
+
+.admin-gestion-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.admin-icono {
+    font-size: 2.25rem;
+    line-height: 1;
+}
+
+.subtitulo-seccion {
+    margin: 0.25rem 0 0;
+    color: #475569;
+    font-size: 0.95rem;
+}
+
+.admin-funciones-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.admin-funcion-item {
+    display: flex;
+    gap: 0.75rem;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+.admin-funcion-item .funcion-icono {
+    font-size: 1.5rem;
+    flex-shrink: 0;
+}
+
+.admin-funcion-item strong {
+    display: block;
+    color: #0f172a;
+    font-size: 0.95rem;
+    margin-bottom: 0.25rem;
+}
+
+.admin-funcion-item p {
+    margin: 0;
+    color: #64748b;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.admin-acciones {
+    display: flex;
+    justify-content: flex-start;
+}
+
+.btn-ir-moderacion {
+    display: inline-block;
+    padding: 0.7rem 1.4rem;
+    background: #0f172a;
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border-radius: 6px;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+}
+
+.btn-ir-moderacion:hover {
+    background: #1e293b;
+}
+
 .emprendimiento-placeholder {
     text-align: center;
     padding: 2.5rem 1.5rem;
@@ -343,4 +423,6 @@ button:disabled {
     .campo-inline { flex-direction: column; align-items: stretch; }
     .input-codigo-mfa { width: 100%; }
     .politica-acciones button { width: 100%; }
+    .admin-gestion-header { flex-direction: column; align-items: flex-start; }
+    .btn-ir-moderacion { width: 100%; text-align: center; box-sizing: border-box; }
 }

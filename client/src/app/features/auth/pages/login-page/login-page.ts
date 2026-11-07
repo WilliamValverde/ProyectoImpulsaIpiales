@@ -84,7 +84,11 @@ export class LoginPageComponent {
                     return;
                 }
 
-                this.router.navigate(['/panel']);
+                const destino =
+                    respuesta.data.usuario?.rol === 'administrador'
+                        ? '/moderacion'
+                        : '/panel';
+                this.router.navigate([destino]);
             },
             error: (error: HttpErrorResponse) => {
                 this.cargando.set(false);
@@ -123,9 +127,13 @@ export class LoginPageComponent {
         this.cargando.set(true);
 
         this.authService.verificarSegundoFactor(token, codigo.trim()).subscribe({
-            next: () => {
+            next: (respuesta) => {
                 this.cargando.set(false);
-                this.router.navigate(['/panel']);
+                const destino =
+                    respuesta.data.usuario?.rol === 'administrador'
+                        ? '/moderacion'
+                        : '/panel';
+                this.router.navigate([destino]);
             },
             error: (error: HttpErrorResponse) => {
                 this.cargando.set(false);

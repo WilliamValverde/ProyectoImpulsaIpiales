@@ -3,6 +3,9 @@
     <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
     @if (authService.estaAutenticado()) {
       <a routerLink="/panel" routerLinkActive="activo">Mi Panel</a>
+      @if (authService.usuario()?.rol === 'administrador') {
+        <a routerLink="/moderacion" routerLinkActive="activo">Bandeja de Moderación</a>
+      }
     }
   </div>
 

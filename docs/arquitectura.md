@@ -2,203 +2,366 @@
 
 ## 1. Propósito
 
-Este documento describe la arquitectura inicial propuesta para el MVP de Impulsa Ipiales. Es una línea base técnica para que los tres integrantes implementen funcionalidades compatibles entre sí. Los detalles pueden ajustarse después de validar el alcance con el docente.
+Este documento describe la arquitectura técnica del monorepositorio de **Impulsa Ipiales**, sirviendo como línea base arquitectónica y técnica para el desarrollo del MVP. Define la organización en capas, la estructura real de directorios del monorepositorio (backend, frontend y base de datos), el mapa de endpoints REST, las políticas transversales de seguridad y el estado de avance verificado del proyecto.
+
+---
 
 ## 2. Arquitectura general
 
-Se propone una arquitectura web cliente-servidor con tres capas lógicas:
+Se implementa una arquitectura web cliente-servidor organizada en tres capas lógicas bajo el patrón de **monolito modular**:
 
-1. **Presentación:** Angular muestra el sitio público, el catálogo y las áreas privadas.
-2. **Aplicación:** Node.js + Express expone una API REST, valida solicitudes y aplica las reglas de negocio.
-3. **Persistencia:** MySQL almacena cuentas, emprendimientos, publicaciones, reportes, acciones de moderación y visualizaciones.
-
-Angular no se conecta directamente a MySQL. La comunicación entre frontend y backend se realiza mediante HTTP/JSON; Express accede a MySQL.
+1. **Capa de Presentación (Frontend):** SPA desarrollada en **Angular 19+** (TypeScript, standalone components, Signals y Tailwind CSS/CSS nativo). Consume la API REST y gestiona el enrutamiento y la reactividad de la sesión del usuario.
+2. **Capa de Aplicación y Dominio (Backend):** Servidor HTTP en **Node.js + Express** organizado modularmente por dominios de negocio. Implementa autenticación nativa, validaciones, control de acceso basado en roles (RBAC) y limitación de tasa (rate limiting).
+3. **Capa de Persistencia (Base de Datos):** Servidor relacional **MySQL** (`impulsa_ipiales`) con pool de conexiones administrado por `mysql2/promise`. Alberga la integridad referencial y auditoría a través de restricciones `FOREIGN KEY`, `CHECK`, `UNIQUE` e índices optimizados.
 
 ```text
-Navegador
-   │
-   ▼
-Angular (client)
-   │ HTTP/JSON — API REST /api/v1
-   ▼
-Express + Node.js (server)
-   ├── rutas y controladores
-   ├── servicios / reglas de negocio
-   ├── repositorios / consultas SQL
-   └── middleware de autenticación, autorización y errores
-   │
-   ▼
-MySQL (impulsa_ipiales)
+Navegador Web / Cliente HTTP
+       │
+       ▼
+┌────────────────────────────────────────────────────────┐
+│  Angular SPA (client/src/app)                          │
+│  - Features (auth, catalog, dashboard, moderacion)     │
+│  - Core (AuthService con Signals, Guards, Interceptor) │
+└───────────────────────┬────────────────────────────────┘
+                        │ HTTP / JSON (REST API /api/v1)
+                        ▼
+┌────────────────────────────────────────────────────────┐
+│  Express + Node.js (server/src)                        │
+│  ├── Middlewares globales (Helmet, CORS, JSON 1MB)     │
+│  ├── Middlewares de seguridad (authenticate, RBAC)     │
+│  └── Módulos funcionales (Controller -> Service -> Rep)│
+└───────────────────────┬────────────────────────────────┘
+                        │ Consultas SQL parametrizadas (mysql2)
+                        ▼
+┌────────────────────────────────────────────────────────┐
+│  MySQL Database (database/migrations & seeds)          │
+│  - 10 tablas relacionales con integridad referencial   │
+└────────────────────────────────────────────────────────┘
 ```
 
-Es un **monolito modular**: se despliega como una API backend, organizada internamente por módulos funcionales. No se proponen microservicios para este MVP.
+El monorepositorio no utiliza microservicios para este MVP; se estructura internamente en módulos cohesivos y desacoplados para facilitar el trabajo concurrente del equipo sin conflictos de integración.
 
-## 3. Frontend Angular
+---
 
-Estructura acordada dentro de `client/src/app/`:
+## 3. Frontend Angular (`client/`)
+
+El cliente web está configurado con componentes standalone y arquitectura modular por funcionalidades (_features_).
+
+### 3.1. Estructura real de archivos en `client/src/app/`
 
 ```text
-app/
-├── core/          # capacidades transversales: autenticación, guards, interceptores, API
-│   ├── auth/          # AuthService: gestión de sesión con signals, sessionStorage y MFA
-│   ├── guards/        # authGuard: protección funcional de rutas privadas (/panel)
-│   └── interceptors/  # authInterceptor: inyección funcional de Authorization: Bearer
-├── shared/        # componentes UI reutilizables
-├── layout/        # estructura visual pública, emprendedor y administrador
-├── features/
-│   ├── home/
-│   ├── catalog/       # CategoriasPageComponent y catálogo inicial
-│   ├── auth/          # RegistroPageComponent, LoginPageComponent (con paso 2FA), AuthApiService, modelos
-│   ├── dashboard/     # PanelPageComponent: vista protegida del emprendedor con gestión 2FA y validación de políticas (PoliticasService)
-│   ├── emprendimientos/
-│   ├── publicaciones/
-│   ├── moderacion/
-│   └── estadisticas/
-├── app.config.ts  # Configuración global de proveedores (HttpClient con authInterceptor, router)
-├── app.routes.ts  # Rutas /, /registro, /login y /panel (protegida con authGuard)
-├── app.ts         # Componente raíz con enlace reactivo a AuthService
-├── app.html       # Barra de navegación condicional (sesión activa/inactiva) y router-outlet
-└── app.css
+client/src/app/
+├── app.config.ts                    # Proveedores globales: router, global error listeners, HttpClient con interceptor
+├── app.routes.ts                    # Enrutador principal: rutas /, /registro, /login, /panel, /moderacion
+├── app.ts                           # Componente raíz con enlace reactivo a AuthService
+├── app.html                         # Navbar condicional por autenticación/rol y <router-outlet>
+├── app.css                          # Estilos globales y diseño del layout de navegación
+├── app.spec.ts                      # Pruebas unitarias base del componente raíz
+├── core/                            # Capacidades transversales compartidas
+│   ├── auth/
+│   │   └── auth.service.ts          # Gestión reactiva de sesión con Signals, sessionStorage y MFA
+│   ├── guards/
+│   │   ├── auth.guard.ts            # Protección funcional de rutas privadas (/panel, /moderacion)
+│   │   └── admin.guard.ts           # Restricción RBAC: exige rol 'administrador' para /moderacion (CP-14)
+│   └── interceptors/
+│       └── auth.interceptor.ts      # Inyección funcional de cabecera 'Authorization: Bearer <token>'
+├── shared/                          # Componentes UI reutilizables
+└── features/                        # Módulos por dominio de negocio
+    ├── auth/                        # [CONSTRUIDO] Autenticación y registro
+    │   ├── data-access/
+    │   │   └── auth-api.service.ts  # Cliente HTTP hacia /api/v1/auth/*
+    │   ├── models/
+    │   │   ├── auth.model.ts        # Modelos de login, perfil, sesión y DTOs de MFA (TOTP)
+    │   │   └── registro.model.ts    # Modelo y DTO para registro de emprendedor
+    │   └── pages/
+    │       ├── login-page/          # Componente standalone de inicio de sesión con flujo 2FA (HU-02, HU-13)
+    │       │   ├── login-page.ts
+    │       │   ├── login-page.html
+    │       │   └── login-page.css
+    │       └── registro-page/       # Componente standalone de registro de usuario (HU-01)
+    │           ├── registro-page.ts
+    │           ├── registro-page.html
+    │           └── registro-page.css
+    ├── catalog/                     # [BASE INICIAL - POR EXPANDIR EN HU-08, HU-09, HU-12]
+    │   ├── data-access/
+    │   │   └── categorias-api.service.ts # Cliente HTTP hacia /api/v1/categorias/* (reutilizable en HU-03, HU-05 y filtros)
+    │   ├── models/
+    │   │   └── categoria.model.ts   # Interfaz de datos de categorías
+    │   └── pages/
+    │       └── categorias-page/     # Vista inicial de prueba de conectividad (debe evolucionar/reemplazarse por la vitrina pública en HU-08/HU-09/HU-12)
+    │           ├── categorias-page.ts
+    │           └── categorias-page.html
+    ├── dashboard/                   # [CONSTRUIDO] Panel privado de usuario (/panel)
+    │   ├── data-access/
+    │   │   └── politicas.service.ts # Cliente HTTP hacia /api/v1/politicas/* (HU-14)
+    │   └── pages/
+    │       └── panel-page/          # Vista adaptativa por rol (emprendedor vs. administrador)
+    │           ├── panel-page.ts
+    │           ├── panel-page.html
+    │           └── panel-page.css
+    ├── moderacion/                  # [CONSTRUIDO] Bandeja administrativa (/moderacion - HU-16)
+    │   ├── moderacion.service.ts    # Cliente HTTP para gestión de reportes, revisiones y auditoría
+    │   └── pages/
+    │       └── bandeja-moderacion-page/ # Vista standalone por pestañas (reportes, emprendimientos, publicaciones, historial)
+    │           ├── bandeja-moderacion-page.ts
+    │           ├── bandeja-moderacion-page.html
+    │           └── bandeja-moderacion-page.css
+    ├── emprendimientos/             # [RESERVADO] Registro y edición de perfiles comerciales (HU-03, HU-04)
+    ├── publicaciones/               # [RESERVADO] Gestión de productos y servicios (HU-05, HU-06, HU-07)
+    ├── home/                        # [RESERVADO] Landing page pública comercial (HU-19)
+    └── estadisticas/                # [RESERVADO] Métricas y visualizaciones del negocio (HU-17, HU-18)
 ```
 
-Angular CLI puede generar `app.ts`, `app.html` y `app.css` (sin sufijo `component`), según la convención seleccionada. Se deben conservar los nombres generados. `app.config.ts` configura proveedores, `app.routes.ts` define la navegación y `provideHttpClient(withInterceptors([authInterceptor]))` habilita el cliente HTTP con soporte de cabecera `Authorization: Bearer <token>`.
+### 3.2. Comportamiento dinámico de `/panel` según el rol (`usuario.rol`)
 
-La carpeta `features` agrupa el código por funcionalidad; dentro de cada feature se agrupan páginas, componentes, modelos y servicios de acceso a API relacionados.
+La página protegida `/panel` (`PanelPageComponent`) adapta su flujo y contenido en tiempo de ejecución:
 
-## 4. Backend Node.js + Express
+- **Rol `emprendedor`:**
+  1. Muestra el encabezado _"Panel del Emprendedor"_.
+  2. Evalúa obligatoriamente el estado de aceptación de políticas vigentes (`HU-14`). Si el usuario aún no las ha aceptado, bloquea las herramientas y presenta el modal/tarjeta de lectura y aceptación de términos.
+  3. Muestra la información de cuenta, la tarjeta de seguridad 2FA/TOTP y el contenedor reservado _"Mi Emprendimiento"_ para la futura gestión de negocio (`HU-03`).
+- **Rol `administrador`:**
+  1. Muestra el encabezado _"Panel de Administración"_.
+  2. Omite por completo la verificación de políticas de publicación (las políticas aplican a los comerciantes oferentes de productos/servicios, no a la administración).
+  3. Despliega una tarjeta destacada de _"Gestión y Moderación de la Plataforma"_ que describe las facultades de supervisión y ofrece un botón de acceso directo a `/moderacion`.
+- **Elementos comunes:**
+  - Visualización de datos de la cuenta (nombre, correo, rol y estado activo).
+  - Configuración, activación y desactivación de la verificación en dos pasos (TOTP / 2FA — `HU-13`).
+
+---
+
+## 4. Backend Node.js + Express (`server/`)
+
+El servidor HTTP expone la API REST modular bajo el prefijo `/api/v1`, estructurado internamente en capas de separación de responsabilidades: **Rutas -> Controladores -> Servicios -> Repositorios**.
+
+### 4.1. Estructura real de archivos en `server/src/`
 
 ```text
 server/src/
+├── app.js                           # Configuración de Express: Helmet, CORS, JSON parser (1MB), notFound y errorHandler
+├── server.js                        # Punto de entrada del servidor: verificación del pool MySQL y arranque en puerto configurado
 ├── config/
-│   └── env.js           # Variables de entorno validadas (DB, puerto, JWT, MFA, etc.)
+│   └── env.js                       # Variables de entorno validadas con respaldo seguro en desarrollo (DB, JWT, MFA)
 ├── database/
-│   └── pool.js          # Pool de conexiones mysql2/promise
+│   └── pool.js                      # Configuración y administración del pool mysql2/promise
 ├── middlewares/
-│   ├── authenticate.js  # Verificación nativa JWT HS256 y mfaVerificado para operaciones de gestión
-│   ├── authorize-role.js # Autorización basada en roles (RBAC)
-│   ├── error-handler.js # Manejador centralizado de errores sin fuga de detalles internos
-│   └── not-found.js     # Captura de rutas no coincidentes (404)
-├── modules/
-│   ├── auth/
-│   │   ├── auth.controller.js  # Controladores de registro, login, perfil, logout y MFA
-│   │   ├── auth.repository.js  # Consultas SQL (login, perfil, bloqueo por intentos, secretos cifrados MFA)
-│   │   ├── auth.routes.js      # Rutas /registro, /login, /perfil, /logout y /mfa/* con rate-limiting
-│   │   ├── auth.service.js     # Reglas de negocio (scrypt, control de intentos, TOTP y recuperación)
-│   │   ├── jwt.util.js         # Utilidad JWT HS256 nativa con node:crypto y base64url
-│   │   ├── password.util.js    # Utilidad scrypt nativa con node:crypto
-│   │   └── totp.util.js        # Utilidad TOTP RFC 6238, Base32 y cifrado simétrico AES-256-GCM nativo
-│   ├── emprendimientos/
-│   ├── publicaciones/
-│   ├── categorias/
-│   ├── politicas/
-│   │   ├── politicas.controller.js  # Controladores de consulta vigente, estado de aceptación y registro
-│   │   ├── politicas.repository.js  # Consultas SQL sobre politicas_publicacion y aceptaciones_politicas
-│   │   ├── politicas.routes.js      # Rutas /vigente, /estado-aceptacion y /aceptar
-│   │   └── politicas.service.js     # Reglas de negocio y registro idempotente de aceptación
-│   ├── reportes/
-│   ├── moderacion/
-│   └── estadisticas/
+│   ├── authenticate.js              # Validación nativa de JWT HS256 y mfaVerificado para operaciones protegidas
+│   ├── authorize-role.js            # Middleware de autorización RBAC (exige roles específicos)
+│   ├── error-handler.js             # Manejador centralizado de errores sin fuga de trazas en producción
+│   └── not-found.js                 # Captura semántica de rutas no coincidentes (404)
 ├── routes/
-│   └── index.js
-├── app.js
-└── server.js
+│   └── index.js                     # Enrutador central que integra /auth, /categorias, /politicas y /moderacion
+└── modules/
+    ├── auth/                        # [CONSTRUIDO - HU-01, HU-02, HU-13]
+    │   ├── auth.controller.js       # Controladores HTTP de registro, login, perfil, logout y operaciones MFA
+    │   ├── auth.repository.js       # Consultas SQL: creación de usuario, verificación de contraseña, intentos y secretos MFA
+    │   ├── auth.routes.js           # Rutas /registro, /login, /perfil, /logout, /mfa/* con express-rate-limit
+    │   ├── auth.service.js          # Lógica de autenticación, scrypt, bloqueo temporal y ciclo TOTP RFC 6238
+    │   ├── jwt.util.js              # Utilidad nativa de tokens JWT HS256 con node:crypto y base64url
+    │   ├── password.util.js         # Utilidad nativa de hashing scrypt con node:crypto
+    │   └── totp.util.js             # Utilidad nativa TOTP (RFC 6238), Base32 y cifrado simétrico AES-256-GCM
+    ├── categorias/                  # [CONSTRUIDO] Catálogo de categorías
+    │   ├── categorias.controller.js # Controladores de categorías de emprendimientos y publicaciones
+    │   ├── categorias.repository.js # Consultas SQL sobre categorias_emprendimientos y categorias_publicaciones
+    │   ├── categorias.routes.js     # Endpoints públicos /emprendimientos y /publicaciones
+    │   └── categorias.service.js    # Lógica de consulta de categorías activas
+    ├── politicas/                   # [CONSTRUIDO - HU-14]
+    │   ├── politicas.controller.js  # Controladores de política vigente, estado de aceptación y confirmación
+    │   ├── politicas.repository.js  # Consultas SQL sobre politicas_publicacion y aceptaciones_politicas
+    │   ├── politicas.routes.js      # Rutas /vigente, /estado-aceptacion (auth) y /aceptar (auth)
+    │   └── politicas.service.js     # Reglas de negocio para vigencia y registro idempotente de aceptación
+    ├── moderacion/                  # [CONSTRUIDO - HU-16]
+    │   ├── moderacion.controller.js # Controladores para resumen, listados, ejecución de acciones y reportes
+    │   ├── moderacion.repository.js # Consultas y transacciones atómicas (connection.beginTransaction()) de moderación
+    │   ├── moderacion.routes.js     # Rutas protegidas con authenticate y authorizeRole('administrador')
+    │   └── moderacion.service.js    # Reglas de negocio, validación de objetivos, cálculo de estados y auditoría
+    ├── emprendimientos/             # [RESERVADO] Próximo incremento: registro y edición de perfil comercial (HU-03, HU-04)
+    │   ├── emprendimientos.controller.js
+    │   ├── emprendimientos.repository.js
+    │   ├── emprendimientos.routes.js
+    │   └── emprendimientos.service.js
+    ├── publicaciones/               # [RESERVADO] Próximo incremento: productos y servicios (HU-05, HU-06, HU-07)
+    ├── reportes/                    # [RESERVADO] Próximo incremento: reporte público ciudadano (HU-15)
+    └── estadisticas/                # [RESERVADO] Próximo incremento: visualizaciones y métricas (HU-17, HU-18)
 ```
 
-Dentro de cada módulo funcional se utilizan:
+---
 
-- `*.routes.js`: endpoints y middleware por ruta.
-- `*.controller.js`: transforma solicitudes HTTP en llamadas al servicio y prepara la respuesta.
-- `*.service.js`: reglas de negocio y coordinación de operaciones.
-- `*.repository.js`: consultas parametrizadas a MySQL.
+## 5. Base de datos (`database/`)
 
-Responsabilidades transversales:
+El esquema de la base de datos se mantiene versionado en scripts SQL reproducibles e idempotentes en el directorio `database/`:
 
-- `config/env.js`: carga y valida las variables de entorno, incluyendo `jwt: { secret, expiresInSeconds }` y `mfa: { encryptionKey, issuer }`.
-- `database/pool.js`: administra el pool `mysql2/promise`.
-- `middlewares/`: autenticación, autorización, errores y rutas inexistentes.
-- `routes/index.js`: reúne las rutas funcionales.
-- `app.js`: configura Express, CORS, Helmet, JSON y rutas.
-- `server.js`: verifica que MySQL responde e inicia el servidor HTTP.
+1. `00_create_database.sql`: Creación del esquema `impulsa_ipiales` con juego de caracteres `utf8mb4` y colación `utf8mb4_unicode_ci`.
+2. `migrations/001_initial_schema.sql`: Define las 10 tablas relacionales iniciales:
+   - `usuarios`: cuentas, roles (`emprendedor`, `administrador`), estados (`activo`, `bloqueado`), intentos fallidos, bloqueo temporal y campos de MFA (`mfa_habilitado`, `mfa_secreto_cifrado`).
+   - `categorias_emprendimientos`: categorías comerciales de negocios con indicador de activa.
+   - `categorias_publicaciones`: categorías de productos y servicios.
+   - `politicas_publicacion`: versiones de términos y condiciones (`borrador`, `vigente`, `retirada`).
+   - `emprendimientos`: datos del negocio asociado a un usuario (`1 emprendedor = máximo 1 emprendimiento`).
+   - `productos_servicios`: catálogo de ofertas (`producto` o `servicio`) con estados (`borrador`, `pendiente_revision`, `publicado`, `rechazado`, `oculto`, `retirado`).
+   - `aceptaciones_politicas`: trazabilidad de qué usuario aceptó qué versión de política y en qué fecha.
+   - `reportes`: reportes sobre un emprendimiento o producto (cumpliendo `chk_reportes_un_objetivo`), con motivo y resolución administrativa.
+   - `acciones_moderacion`: tabla de auditoría inmutable de decisiones administrativas (cumpliendo `chk_moderacion_un_objetivo`).
+   - `visualizaciones`: conteo de visitas con hash seudonimizado de sesión y ventana temporal para deduplicación.
+3. `seeds.sql`: Semilla de datos de prueba ejecutable repetidamente de forma segura (`INSERT IGNORE` y `ON DUPLICATE KEY UPDATE`):
+   - Categorías predefinidas para negocios y publicaciones.
+   - Versión 1.0 de la Política de Publicación en estado `vigente`.
+   - Cuenta de Administrador de pruebas: `admin@impulsa.local` (`Admin1234`).
+   - Cuenta de Emprendedor demo: `emprendedor.demo@impulsa.local` (`Emprendedor1234`).
+   - Emprendimiento de prueba en `pendiente_revision`.
+   - Dos publicaciones de prueba (`pendiente_revision` y `publicado`).
+   - Un reporte de prueba en estado `pendiente`.
 
-## 5. Base de datos
+---
 
-Los scripts SQL se mantienen en la raíz del repositorio, en `database/`:
+## 6. Mapa de Endpoints REST activos (`/api/v1`)
 
-- `00_create_database.sql`: crea el esquema de la base de datos.
-- `migrations/001_initial_schema.sql`: crea las tablas iniciales.
-- `seeds.sql`: carga categorías de referencia.
+Todos los endpoints responden en formato JSON y siguen códigos semánticos estándar (`200 OK`, `201 Created`, `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `409 Conflict`, `429 Too Many Requests`, `500 Internal Server Error`).
 
-El esquema inicial incluye usuarios, categorías de emprendimientos, categorías de publicaciones, emprendimientos, productos/servicios, políticas, aceptaciones, reportes, acciones de moderación y visualizaciones. El detalle está en [modelo-datos.md](modelo-datos.md).
+| Módulo         | Método  | Ruta                                     | Acceso / Rol                                | Historia      | Descripción y Códigos principales                                                                                                 |
+| -------------- | ------- | ---------------------------------------- | ------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Salud**      | `GET`   | `/api/v1/health`                         | Público                                     | General       | Comprobación de disponibilidad de la API (`200`).                                                                                 |
+| **Categorías** | `GET`   | `/api/v1/categorias/emprendimientos`     | Público                                     | Catálogo      | Lista las categorías activas para emprendimientos (`200`).                                                                        |
+| **Categorías** | `GET`   | `/api/v1/categorias/publicaciones`       | Público                                     | Catálogo      | Lista las categorías activas para productos/servicios (`200`).                                                                    |
+| **Auth**       | `POST`  | `/api/v1/auth/registro`                  | Público (Rate limit: 20 req/15m)            | HU-01         | Registra un nuevo emprendedor con hash `scrypt` (`201`, `400`, `409`).                                                            |
+| **Auth**       | `POST`  | `/api/v1/auth/login`                     | Público (Rate limit: 10 req/15m)            | HU-02         | Autenticación con contraseña; emite JWT o solicita MFA si aplica (`200`, `401`, `429`).                                           |
+| **Auth**       | `GET`   | `/api/v1/auth/perfil`                    | Autenticado (`Bearer`)                      | HU-02         | Devuelve los datos de la cuenta en sesión (`200`, `401`).                                                                         |
+| **Auth**       | `POST`  | `/api/v1/auth/logout`                    | Autenticado (`Bearer`)                      | HU-02         | Cierre de sesión en backend (`200`, `401`).                                                                                       |
+| **MFA**        | `POST`  | `/api/v1/auth/mfa/configurar`            | Autenticado (`Bearer`)                      | HU-13         | Genera secreto cifrado temporal, clave Base32 y código de recuperación (`200`, `401`).                                            |
+| **MFA**        | `POST`  | `/api/v1/auth/mfa/activar`               | Autenticado (`Bearer`)                      | HU-13         | Confirma código de 6 dígitos y activa MFA en la cuenta (`200`, `400`, `401`).                                                     |
+| **MFA**        | `POST`  | `/api/v1/auth/mfa/verificar`             | Público / Temporal (Rate limit: 15 req/15m) | HU-13         | Valida segundo factor (TOTP o recuperación) en login emitiendo token completo (`200`, `401`, `429`).                              |
+| **MFA**        | `POST`  | `/api/v1/auth/mfa/desactivar`            | Autenticado (`Bearer`)                      | HU-13         | Desactiva MFA requiriendo contraseña actual y código TOTP/recuperación (`200`, `400`, `401`).                                     |
+| **Políticas**  | `GET`   | `/api/v1/politicas/vigente`              | Público                                     | HU-14         | Consulta la versión de política actualmente vigente (`200`, `404`).                                                               |
+| **Políticas**  | `GET`   | `/api/v1/politicas/estado-aceptacion`    | Autenticado (`Bearer`)                      | HU-14         | Indica si el usuario autenticado ya aceptó la política vigente (`200`, `401`).                                                    |
+| **Políticas**  | `POST`  | `/api/v1/politicas/aceptar`              | Autenticado (`Bearer`)                      | HU-14         | Registra la aceptación idempotente de la política vigente (`200`, `400`, `401`).                                                  |
+| **Moderación** | `GET`   | `/api/v1/moderacion/resumen`             | Exclusivo `administrador`                   | HU-16         | Conteo de emprendimientos pendientes, publicaciones pendientes y reportes activos (`200`, `401`, `403`).                          |
+| **Moderación** | `GET`   | `/api/v1/moderacion/emprendimientos`     | Exclusivo `administrador`                   | HU-16         | Listado de emprendimientos con filtro opcional por `?estado=` (`200`, `401`, `403`).                                              |
+| **Moderación** | `GET`   | `/api/v1/moderacion/publicaciones`       | Exclusivo `administrador`                   | HU-16         | Listado de productos/servicios con filtro opcional por `?estado=` (`200`, `401`, `403`).                                          |
+| **Moderación** | `GET`   | `/api/v1/moderacion/reportes`            | Exclusivo `administrador`                   | HU-16         | Listado de reportes (sin revelar identidad de reportantes anónimos) por `?estado=` (`200`, `401`, `403`).                         |
+| **Moderación** | `GET`   | `/api/v1/moderacion/historial`           | Exclusivo `administrador`                   | HU-16         | Historial de auditoría de las acciones registradas en `acciones_moderacion` (`200`, `401`, `403`).                                |
+| **Moderación** | `POST`  | `/api/v1/moderacion/acciones`            | Exclusivo `administrador`                   | HU-16 / CP-15 | Aplica decisión transaccional (`aprobar`, `rechazar`, `ocultar`, `restablecer`, `retirar`) y audita (`201`, `400`, `401`, `403`). |
+| **Moderación** | `PATCH` | `/api/v1/moderacion/reportes/:id/estado` | Exclusivo `administrador`                   | HU-16         | Modifica estado de un reporte a `en_revision`, `resuelto` o `descartado` con notas (`200`, `400`, `401`, `403`, `404`).           |
 
-## 6. API y convenciones
+---
 
-- Prefijo de la API: `/api/v1`.
-- Formato de intercambio: JSON.
-- Ruta de comprobación: `GET /api/v1/health`.
-- Endpoints implementados:
-  - `GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones` (catálogo).
-  - `POST /api/v1/auth/registro` (HU-01: registro de emprendedor con limitador de tasa `express-rate-limit` y hash `scrypt`).
-  - `POST /api/v1/auth/login` (HU-02: autenticación de usuario con rate limiting, verificación de contraseña con `scrypt`, control de intentos fallidos con bloqueo temporal a los 5 intentos durante 15 minutos, validación de estado activo y emisión de JWT HS256 con soporte MFA mediante `mfaToken`).
-  - `GET /api/v1/auth/perfil` (HU-02: consulta de datos del usuario autenticado; protegido con `authenticate.js`).
-  - `POST /api/v1/auth/logout` (HU-02: cierre de sesión; protegido con `authenticate.js`).
-  - `POST /api/v1/auth/mfa/configurar` (HU-13: inicio de configuración MFA; genera secreto temporal cifrado, clave Base32, URI `otpauth://` y código de recuperación único).
-  - `POST /api/v1/auth/mfa/activar` (HU-13: activación de MFA confirmando código de 6 dígitos contra el secreto cifrado).
-  - `POST /api/v1/auth/mfa/verificar` (HU-13: verificación de segundo factor en login con código TOTP o de recuperación, con rate limiting y bloqueo tras 5 intentos fallidos).
-  - `POST /api/v1/auth/mfa/desactivar` (HU-13: desactivación de MFA exigiendo contraseña actual y código TOTP/recuperación).
-  - `GET /api/v1/politicas/vigente` (HU-14: consulta de la versión vigente de las políticas de publicación; disponible para consulta previa).
-  - `GET /api/v1/politicas/estado-aceptacion` (HU-14: consulta del estado de aceptación de la política vigente para el usuario autenticado; protegido con `authenticate.js`).
-  - `POST /api/v1/politicas/aceptar` (HU-14: registro idempotente de la aceptación de la política vigente por el usuario autenticado; protegido con `authenticate.js`).
-- Códigos HTTP: utilizar códigos semánticos (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `429` y `500`).
-- Los endpoints privados deben comprobar la identidad del usuario y la propiedad del recurso en el backend.
-- Las consultas SQL deben ser parametrizadas.
-- Las respuestas de error no deben incluir contraseñas, secretos, tokens ni detalles internos en producción.
+## 7. Arquitectura de Seguridad y Control de Acceso
 
-## 7. Seguridad implementada
+El sistema adopta el principio de defensa en profundidad implementado de manera nativa sin dependencias externas inseguras:
 
-- Almacenamiento de contraseñas con hash nativo `scrypt` (`password.util.js`).
-- Emisión y verificación de tokens de autenticación JWT HS256 nativos usando exclusivamente `node:crypto` (`jwt.util.js`) con codificación `base64url` y comparación en tiempo constante (`timingSafeEqual`).
-- Mitigación de fuerza bruta en inicio de sesión y segundo factor:
-  - Limitador de tasa HTTP por IP (`express-rate-limit` a 10-15 peticiones cada 15 min).
-  - Bloqueo por cuenta en base de datos: tras 5 intentos fallidos consecutivos (en contraseña o en TOTP), `bloqueado_hasta = DATE_ADD(NOW(), INTERVAL 15 MINUTE)`.
-  - Mensaje genérico `"Correo electrónico o contraseña incorrectos."` en credenciales inválidas para evitar enumeración de usuarios.
-- Protección de endpoints de gestión con middleware `authenticate.js`:
-  - Extracción y validación de cabecera `Authorization: Bearer <token>`.
-  - Verificación estricta de `mfaVerificado === true` para habilitar acciones de gestión (RNF-03). Cualquier token temporal (`mfaToken`) con `mfaVerificado: false` es denegado con `401` en rutas privadas (CP-10).
-- Verificación en dos pasos (TOTP / RFC 6238) y Cifrado Simétrico:
-  - Cifrado de secreto y metadatos con `aes-256-gcm` (clave derivada de 32 bytes con SHA-256, IV aleatorio de 12 bytes y authTag de 16 bytes) almacenado en `mfa_secreto_cifrado` sin exponer texto plano (RNF-04).
-  - Tolerancia de ±1 ventana (30 segundos) para mitigar desfases de reloj.
-  - Protección estricta contra reutilización del mismo código TOTP dentro de la misma ventana de tiempo.
-  - Código de recuperación de emergencia con almacenamiento de hash seguro SHA-256 para contingencias.
-- Autorización por rol (`authorize-role.js`): valida que el rol autenticado tenga los privilegios requeridos para el recurso.
-- Secretos configurados de manera segura en `server/.env`, excluido de control de versiones.
+```text
+Solicitud Entrante
+       │
+       ▼
+[Rate Limiting (express-rate-limit)] ──► Exceso de peticiones: 429 Too Many Requests
+       │
+       ▼
+[Helmet & CORS & Headers Sanitizados]
+       │
+       ▼
+[Middleware authenticate.js]
+  ├── Verifica firma JWT HS256 y expiración con node:crypto y timingSafeEqual
+  └── Comprueba mfaVerificado === true (RNF-03). Si es false: 401 Unauthorized
+       │
+       ▼
+[Middleware authorizeRole('administrador')]
+  └── Comprueba req.user.rol === 'administrador'. Si no coincide: 403 Forbidden
+       │
+       ▼
+[Lógica de Negocio y Transacciones en MySQL]
+```
+
+### 7.1. Almacenamiento seguro de contraseñas (`HU-01`, `RNF-01`)
+
+- Se implementa el algoritmo **`scrypt`** nativo de `node:crypto` (`password.util.js`).
+- Utiliza salt criptográfico aleatorio de 16 bytes y longitud de clave derivada de 64 bytes.
+- Almacenamiento con formato estandarizado: `scrypt$<salt_hex>$<hash_hex>`.
+- Comparación en tiempo constante mediante `timingSafeEqual` para neutralizar ataques de temporización (_timing attacks_).
+
+### 7.2. Autenticación y Mitigación de Fuerza Bruta (`HU-02`, `RNF-02`)
+
+- **Protección a nivel de red/aplicación:** Limitadores de tasa (`express-rate-limit`) dedicados por IP en `/registro` (20 req/15 min), `/login` (10 req/15 min) y `/mfa/verificar` (15 req/15 min).
+- **Protección a nivel de cuenta en base de datos:** Conteo persistente en `intentos_login_fallidos`. Al quinto intento fallido consecutivo (en contraseña o en TOTP), la cuenta se bloquea automáticamente por 15 minutos (`bloqueado_hasta = DATE_ADD(NOW(), INTERVAL 15 MINUTE)`).
+- **Prevención de enumeración de usuarios:** Ante correos inexistentes o contraseñas incorrectas, el backend responde con un mensaje indistinguible: `"Correo electrónico o contraseña incorrectos."`.
+- **Limpieza de credenciales en cliente:** Al producirse cualquier error de credenciales en el login, el formulario se reinicia de inmediato para evitar reenvíos accidentales o exposición en pantalla.
+
+### 7.3. Tokens de Sesión y MFA Requerido (`HU-02`, `HU-13`, `RNF-03`)
+
+- Tokens JWT HS256 generados exclusivamente con `node:crypto` (`createHmac`) y codificación `base64url`.
+- Reclamaciones estándar incluidas: `sub` (id de usuario), `rol`, `mfaVerificado` (booleano), `iat` y `exp` (por defecto 8 horas / 28800 s).
+- Cuando una cuenta tiene `mfa_habilitado = 1`, el inicio de sesión exitoso con contraseña emite un token provisional con `mfaVerificado: false`.
+- El middleware `authenticate.js` comprueba estrictamente que `payload.mfaVerificado === true`. Todo token provisional es rechazado con `401 Unauthorized` al intentar acceder a rutas privadas (`CP-10`).
+- Solo al completar la verificación del segundo factor en `/mfa/verificar` se emite el token final con `mfaVerificado: true`.
+
+### 7.4. Cifrado simétrico de secretos TOTP y protección contra reproducción (`HU-13`, `RNF-04`)
+
+- Implementación de TOTP conforme a **RFC 6238** (HMAC-SHA1, ventana de 30 segundos, códigos de 6 dígitos) y Base32 conforme a **RFC 4648**.
+- **Cifrado en reposo:** Ningún secreto TOTP se almacena en claro. Se utiliza cifrado simétrico autenticado **`AES-256-GCM`** con clave de 32 bytes derivada por SHA-256 a partir de `MFA_ENCRYPTION_KEY`, vector de inicialización (IV) aleatorio de 12 bytes y etiqueta de autenticación (`authTag`) de 16 bytes. El criptograma se almacena en la columna `mfa_secreto_cifrado VARCHAR(512)`.
+- **Mitigación de ataques de reproducción (_replay attacks_):** El sistema almacena la última ventana temporal consumida (`ultimaVentanaUsada`) dentro del payload cifrado, rechazando códigos idénticos reutilizados dentro de la misma ventana de 30 segundos (`CP-11`).
+- **Código de recuperación de emergencia:** En la configuración de MFA se expone un código alfanumérico único para contingencias, cuyo hash SHA-256 se almacena cifrado junto con el secreto.
+
+### 7.5. Puerta de enlace de Políticas de Publicación (`HU-14`, `RF-08`)
+
+- Para los usuarios con rol `emprendedor`, el frontend valida su estado de aceptación mediante `GET /api/v1/politicas/estado-aceptacion`.
+- Si el emprendedor no ha aceptado la versión `1.0` vigente, se bloquea la vista de gestión comercial del panel hasta que el usuario confirme la lectura y aceptación mediante `POST /api/v1/politicas/aceptar`.
+- La base de datos garantiza la idempotencia mediante la clave compuesta `uq_aceptacion_usuario_politica (id_usuario, id_politica)` en `aceptaciones_politicas`.
+
+### 7.6. Autorización Basada en Roles (RBAC) y Auditoría (`HU-16`, `RNF-02`, `RNF-10`)
+
+- En el backend, el middleware `authorizeRole('administrador')` rechaza con `403 Forbidden` a cualquier usuario con rol `emprendedor` o sin rol autorizado que intente invocar los endpoints de `/api/v1/moderacion/*` (`CP-14`).
+- En el frontend, el guard funcional `adminGuard` intercepta la navegación a `/moderacion`, redirigiendo a los visitantes no autenticados a `/login` y a los emprendedores a `/panel`.
+- Todas las decisiones de moderación (`aprobar`, `rechazar`, `ocultar`, `restablecer`, `retirar`) se ejecutan dentro de **transacciones ACID en MySQL (`connection.beginTransaction()`)**, garantizando que el cambio de estado del recurso, el registro de auditoría en `acciones_moderacion` y la resolución de reportes vinculados se persistan o fallen de manera atómica (`CP-15`).
+
+---
 
 ## 8. Flujo de publicación y moderación
 
-1. El emprendedor completa su perfil y acepta la política vigente.
-2. Crea o actualiza una publicación; el backend valida los datos y la relación de propiedad.
-3. El contenido queda `pendiente_revision` cuando requiera aprobación.
-4. Un administrador autorizado aprueba o rechaza el contenido y se registra la acción.
-5. El catálogo público devuelve solo contenido cuyo estado sea `publicado`.
-6. Los visitantes pueden reportar un perfil o publicación; el reporte se revisa mediante el módulo de moderación.
+```text
+Emprendedor                         Administrador / Moderador
+     │                                           │
+     ├─ 1. Registra cuenta (HU-01)               │
+     ├─ 2. Inicia sesión (HU-02)                 │
+     ├─ 3. Activa 2FA opcional (HU-13)           │
+     ├─ 4. Acepta política vigente (HU-14)       │
+     │                                           │
+     ├─ 5. Registra negocio y producto           │
+     │     (Estado: 'pendiente_revision')        │
+     │                    │                      │
+     │                    ▼                      │
+     │     [Catálogo público excluye contenido]  │
+     │                    │                      │
+     │                    └─────────────────────►├─ 6. Revisa en /moderacion (HU-16)
+     │                                           ├─ 7. Aprueba o Rechaza con detalle
+     │                    ┌──────────────────────┴─ 8. Auditoría en acciones_moderacion
+     │                    ▼
+     ├─ 9. Si es aprobado: Estado 'publicado'
+     │     (Aparece en catálogo público)
+     │
+Visitante Anónimo
+     │
+     └─ 10. Reporta contenido irregular (HU-15)──► Reaparece en bandeja de moderación
+```
 
-## 9. Estado actual conocido
+---
 
-Según el avance verificado del proyecto:
+## 9. Estado actual conocido y matriz de avance
 
-- Se encuentra implementada y verificada la estructura base en `client/` (Angular) y `server/` (Node.js + Express).
-- El backend responde correctamente al endpoint de salud `GET /api/v1/health`.
-- La base de datos `impulsa_ipiales` está creada e inicializada en la instancia local con sus 10 tablas iniciales.
-- Catálogo de categorías disponible (`GET /api/v1/categorias/emprendimientos` y `GET /api/v1/categorias/publicaciones`).
-- Registro de emprendedores implementado y verificado (HU-01: `POST /api/v1/auth/registro`).
-- Inicio de sesión y autenticación implementados y verificados (HU-02: `POST /api/v1/auth/login`, `GET /api/v1/auth/perfil` y `POST /api/v1/auth/logout`).
-- **Verificación en dos pasos (TOTP) implementada y verificada (HU-13):**
-  - Endpoints backend: `POST /api/v1/auth/mfa/configurar`, `POST /api/v1/auth/mfa/activar`, `POST /api/v1/auth/mfa/verificar` y `POST /api/v1/auth/mfa/desactivar`.
-  - Cifrado `aes-256-gcm` en `totp.util.js` con derivación SHA-256 e IV de 12 bytes.
-  - Generación Base32 RFC 4648 nativa y cálculo TOTP RFC 6238 nativo.
-  - Prevención de ataques de reproducción y código de recuperación único.
-  - Frontend Angular: flujo de segundo factor en `/login` con limpieza de inputs ante fallos, y panel de seguridad en `/panel` con activación guiada, clave manual, enlace otpauth, código de recuperación y desactivación protegida.
-- **Aceptación de políticas de publicación implementada y verificada (HU-14):**
-  - Semilla inicial de políticas en `database/seeds.sql` con versión 1.0 en estado vigente (`politicas_publicacion`).
-  - Módulo backend `politicas/` (`politicas.repository.js`, `politicas.service.js`, `politicas.controller.js`, `politicas.routes.js`) con endpoints `GET /api/v1/politicas/vigente`, `GET /api/v1/politicas/estado-aceptacion` y `POST /api/v1/politicas/aceptar`.
-  - Integración en frontend Angular con servicio dedicado (`PoliticasService`) y control de acceso en `PanelPageComponent` que oculta y restringe las herramientas de gestión del emprendedor hasta que este lea y acepte explícitamente las políticas de publicación vigentes.
-- Pendiente para siguientes historias: registro de emprendimiento (HU-03), gestión de productos y servicios (HU-05 a HU-07), moderación y métricas.
+A la fecha, las siguientes capacidades se encuentran completamente implementadas, integradas y verificadas tanto a nivel de pruebas manuales como de compilación y base de datos:
+
+| Componente / Historia        | Alcance implementado                                                                                                                                                                                                                                                    | Estado técnico                                    |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **Base de Datos**            | Esquema de 10 tablas (`001_initial_schema.sql`) y semillas de datos (`seeds.sql`) con categorías, política vigente 1.0, administrador de prueba, emprendedor demo, negocio, publicaciones y reporte.                                                                    | **Completado y Verificado**                       |
+| **HU-01 (Registro)**         | Formulario reactivo en Angular, endpoint `POST /api/v1/auth/registro`, validación de correo único, limitador de tasa y hashing nativo `scrypt`.                                                                                                                         | **Completado y Verificado** (CP-01, CP-02, CP-03) |
+| **HU-02 (Inicio de sesión)** | Formulario reactivo, rate limiting, mitigación de fuerza bruta, bloqueo de cuenta tras 5 fallos durante 15 minutos, emisión de JWT HS256 nativo y cierre de sesión.                                                                                                     | **Completado y Verificado** (CP-04, CP-05, CP-06) |
+| **HU-13 (TOTP / 2FA)**       | Cifrado simétrico `AES-256-GCM`, TOTP RFC 6238, Base32 RFC 4648, prevención de ataques de reproducción, código de recuperación de emergencia, activación guiada en panel y segundo factor en login.                                                                     | **Completado y Verificado** (CP-10, CP-11)        |
+| **HU-14 (Políticas)**        | Semilla SQL de política 1.0, endpoints de consulta y aceptación idempotente, servicio Angular `PoliticasService` y control de acceso que bloquea la gestión del emprendedor hasta aceptar los términos.                                                                 | **Completado y Verificado** (CP-12)               |
+| **HU-16 (Moderación)**       | Módulo completo de moderación backend protegido con `authenticate` y `authorizeRole('administrador')`, transacciones atómicas con registro en `acciones_moderacion`, resolución de reportes, `adminGuard` y bandeja administrativa standalone en Angular `/moderacion`. | **Completado y Verificado** (CP-14, CP-15)        |
+| **Vista `/panel`**           | Componente adaptativo que muestra gestión comercial y políticas para el emprendedor, y supervisión con enlace directo a moderación sin políticas para el administrador.                                                                                                 | **Completado y Verificado**                       |
+
+### Próximos incrementos planificados:
+
+- **HU-03 / HU-04:** Registro y edición del perfil comercial del emprendimiento (`server/src/modules/emprendimientos/` y `client/src/app/features/emprendimientos/`).
+- **HU-05 / HU-06 / HU-07:** Creación, edición y retiro de productos o servicios del catálogo (`publicaciones/`).
+- **HU-08 / HU-09 / HU-12:** Vitrina pública de emprendimientos/publicaciones, buscador por texto, filtros por categoría y vista de detalle en `features/catalog/` (reemplazando la vista inicial de prueba `categorias-page` y reutilizando `categorias-api.service.ts`).
+- **HU-15:** Formulario público para que visitantes reporten perfiles o publicaciones sospechosas (`reportes/`).
+- **HU-17 / HU-18:** Registro de visualizaciones deduplicadas y tablero de estadísticas comerciales (`estadisticas/`).
+- **HU-19:** Landing page institucional de presentación (`home/`).
