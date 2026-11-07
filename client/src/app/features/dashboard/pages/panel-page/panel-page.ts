@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { MfaConfiguracionData } from '../../../auth/models/auth.model';
@@ -13,7 +14,7 @@ import {
 @Component({
     selector: 'app-panel-page',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule],
+    imports: [CommonModule, ReactiveFormsModule, RouterLink],
     templateUrl: './panel-page.html',
     styleUrl: './panel-page.css',
 })
@@ -26,8 +27,9 @@ export class PanelPageComponent implements OnInit {
     readonly usuario = this.authService.usuario;
 
     // Estados para aceptación de políticas de publicación (HU-14)
-    readonly cargandoPolitica = signal(true);
-    readonly politicaAceptada = signal(false);
+    // El administrador no está sujeto a políticas de publicación
+    readonly cargandoPolitica = signal(this.authService.usuario()?.rol !== 'administrador');
+    readonly politicaAceptada = signal(this.authService.usuario()?.rol === 'administrador');
     readonly politicaVigente = signal<PoliticaPublicacion | null>(null);
     readonly aceptandoPolitica = signal(false);
     readonly errorPolitica = signal<string | null>(null);
@@ -51,18 +53,38 @@ export class PanelPageComponent implements OnInit {
     });
 
     ngOnInit(): void {
+        if (this.usuario()?.rol === 'administrador') {
+            this.politicaAceptada.set(true);
+            this.cargandoPolitica.set(false);
+        } else {
+            this.verificarEstadoPolitica();
+        }
+
         this.authService.obtenerPerfil().subscribe({
+            next: (res) => {
+                if (res?.data?.rol === 'administrador') {
+                    this.politicaAceptada.set(true);
+                    this.cargandoPolitica.set(false);
+                } else if (!this.politicaAceptada()) {
+                    this.verificarEstadoPolitica();
+                }
+            },
             error: (err) => {
                 if (err?.status === 401 || err?.status === 403) {
                     this.authService.limpiarSesion();
                 }
             },
         });
-
-        this.verificarEstadoPolitica();
     }
 
     verificarEstadoPolitica(): void {
+        // HU-14 aplica exclusivamente a emprendedores que gestionan contenido
+        if (this.usuario()?.rol === 'administrador') {
+            this.politicaAceptada.set(true);
+            this.cargandoPolitica.set(false);
+            return;
+        }
+
         this.cargandoPolitica.set(true);
         this.errorPolitica.set(null);
 

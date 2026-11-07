@@ -1,8 +1,13 @@
 <main class="panel">
     <header class="panel-header">
         <div>
-            <h1>Panel del Emprendedor</h1>
-            <p class="subtitulo">Bienvenido a tu espacio de gestión comercial en Impulsa Ipiales.</p>
+            @if (usuario()?.rol === 'administrador') {
+                <h1>Panel de Administración</h1>
+                <p class="subtitulo">Bienvenido al espacio de supervisión, seguridad y moderación de Impulsa Ipiales.</p>
+            } @else {
+                <h1>Panel del Emprendedor</h1>
+                <p class="subtitulo">Bienvenido a tu espacio de gestión comercial en Impulsa Ipiales.</p>
+            }
         </div>
         <button
             type="button"
@@ -15,12 +20,12 @@
     </header>
 
     @if (usuario()) {
-        @if (cargandoPolitica()) {
+        @if (cargandoPolitica() && usuario()?.rol !== 'administrador') {
             <div class="cargando">
                 <p>Verificando estado de políticas de publicación...</p>
             </div>
-        } @else if (!politicaAceptada()) {
-            <!-- HU-14: Vista / Tarjeta destacada de Políticas de Publicación -->
+        } @else if (!politicaAceptada() && usuario()?.rol !== 'administrador') {
+            <!-- HU-14: Vista / Tarjeta destacada de Políticas de Publicación (Solo para emprendedores) -->
             <section class="tarjeta politica-card">
                 <div class="politica-header">
                     <div>
@@ -66,7 +71,7 @@
                 }
             </section>
         } @else {
-            <!-- Datos generales de la cuenta -->
+            <!-- Sección compartida: Datos generales de la cuenta -->
             <section class="tarjeta perfil-card">
                 <h2>Datos de la cuenta</h2>
                 <div class="grid-datos">
@@ -89,7 +94,7 @@
                 </div>
             </section>
 
-            <!-- HU-13: Seguridad de la cuenta — Verificación en dos pasos (TOTP / 2FA) -->
+            <!-- Sección compartida: Seguridad de la cuenta — Verificación en dos pasos (TOTP / 2FA - HU-13) -->
             <section class="tarjeta mfa-card">
                 <div class="mfa-header">
                     <div>
@@ -262,6 +267,7 @@
                                     type="text"
                                     formControlName="codigo"
                                     placeholder="Ej. 123456 o XXXX-XXXX-XXXX-XXXX"
+                                    autocomplete="one-time-code"
                                 />
                             </div>
 
@@ -287,22 +293,68 @@
                 }
             </section>
 
-            <!-- Preparado para HU-03 -->
-            <section class="tarjeta emprendimiento-placeholder">
-                <div class="placeholder-icono">🏪</div>
-                <h2>Mi Emprendimiento</h2>
-                <p class="placeholder-texto">
-                    Aún no tienes un perfil comercial registrado. Esta sección estará disponible en la
-                    historia de usuario <strong>HU-03 — Registrar emprendimiento</strong>, donde podrás
-                    configurar el nombre de tu negocio, descripción, canales de contacto y comenzar a
-                    publicar tus productos y servicios.
-                </p>
-                <div class="acciones-futuras">
-                    <button type="button" class="btn-secundario" disabled>
-                        + Registrar mi negocio (Próximamente en HU-03)
-                    </button>
-                </div>
-            </section>
+            <!-- Sección exclusiva según el rol -->
+            @if (usuario()?.rol === 'administrador') {
+                <!-- Exclusivo para administrador: Gestión y Moderación de la Plataforma -->
+                <section class="tarjeta admin-gestion-card">
+                    <div class="admin-gestion-header">
+                        <div class="admin-icono">🛡️</div>
+                        <div>
+                            <h2>Gestión y Moderación de la Plataforma</h2>
+                            <p class="subtitulo-seccion">
+                                Como administrador, tienes acceso a las herramientas de control y aseguramiento de calidad de Impulsa Ipiales.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="admin-funciones-grid">
+                        <div class="admin-funcion-item">
+                            <span class="funcion-icono">📋</span>
+                            <div>
+                                <strong>Revisión de Emprendimientos</strong>
+                                <p>Supervisa y aprueba nuevos perfiles comerciales antes de su publicación en el catálogo.</p>
+                            </div>
+                        </div>
+                        <div class="admin-funcion-item">
+                            <span class="funcion-icono">📦</span>
+                            <div>
+                                <strong>Moderación de Publicaciones</strong>
+                                <p>Revisa productos y servicios, oculta contenidos indebidos o restablece publicaciones aptas.</p>
+                            </div>
+                        </div>
+                        <div class="admin-funcion-item">
+                            <span class="funcion-icono">⚠️</span>
+                            <div>
+                                <strong>Atención de Reportes</strong>
+                                <p>Gestiona los reportes ciudadanos por infracción de normas o posible actividad ilícita.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="admin-acciones">
+                        <a routerLink="/moderacion" class="btn-ir-moderacion">
+                            Ir a la Bandeja de Moderación
+                        </a>
+                    </div>
+                </section>
+            } @else if (usuario()?.rol === 'emprendedor') {
+                <!-- Exclusivo para emprendedor: Mi Emprendimiento (Preparado para HU-03) -->
+                <section class="tarjeta emprendimiento-placeholder">
+                    <div class="placeholder-icono">🏪</div>
+                    <h2>Mi Emprendimiento</h2>
+                    <p class="placeholder-texto">
+                        Aún no tienes un perfil comercial registrado. Esta sección estará disponible en la
+                        historia de usuario <strong>HU-03 — Registrar emprendimiento</strong>, donde podrás
+                        configurar el nombre de tu negocio, descripción, canales de contacto y comenzar a
+                        publicar tus productos y servicios.
+                    </p>
+                    <div class="acciones-futuras">
+                        <button type="button" class="btn-secundario" disabled>
+                            + Registrar mi negocio (Próximamente en HU-03)
+                        </button>
+                    </div>
+                </section>
+            }
         }
     } @else {
         <div class="cargando">
