@@ -338,21 +338,233 @@
                     </div>
                 </section>
             } @else if (usuario()?.rol === 'emprendedor') {
-                <!-- Exclusivo para emprendedor: Mi Emprendimiento (Preparado para HU-03) -->
-                <section class="tarjeta emprendimiento-placeholder">
-                    <div class="placeholder-icono">🏪</div>
-                    <h2>Mi Emprendimiento</h2>
-                    <p class="placeholder-texto">
-                        Aún no tienes un perfil comercial registrado. Esta sección estará disponible en la
-                        historia de usuario <strong>HU-03 — Registrar emprendimiento</strong>, donde podrás
-                        configurar el nombre de tu negocio, descripción, canales de contacto y comenzar a
-                        publicar tus productos y servicios.
-                    </p>
-                    <div class="acciones-futuras">
-                        <button type="button" class="btn-secundario" disabled>
-                            + Registrar mi negocio (Próximamente en HU-03)
-                        </button>
+                <!-- HU-03: Mi Emprendimiento — registro y tarjeta de solo lectura -->
+                <section class="tarjeta emprendimiento-card">
+                    <div class="emprendimiento-header">
+                        <div class="placeholder-icono">🏪</div>
+                        <h2>Mi Emprendimiento</h2>
                     </div>
+
+                    @if (mensajeExitoEmprendimiento()) {
+                        <div class="alerta alerta-exito" role="status">{{ mensajeExitoEmprendimiento() }}</div>
+                    }
+                    @if (errorEmprendimiento()) {
+                        <div class="alerta alerta-error" role="alert">{{ errorEmprendimiento() }}</div>
+                    }
+
+                    <!-- Estado: cargando perfil de emprendimiento -->
+                    @if (cargandoEmprendimiento()) {
+                        <div class="cargando"><p>Cargando información de tu emprendimiento...</p></div>
+                    }
+
+                    <!-- El emprendimiento se carga automáticamente en ngOnInit una vez aceptadas las políticas -->
+
+                    <!-- Tarjeta de solo lectura: el usuario ya tiene un emprendimiento -->
+                    @if (emprendimiento()) {
+                        <div class="grid-datos">
+                            <div class="dato">
+                                <span class="etiqueta">Nombre del negocio</span>
+                                <strong class="valor">{{ emprendimiento()?.nombre }}</strong>
+                            </div>
+                            <div class="dato">
+                                <span class="etiqueta">Estado</span>
+                                <span class="badge"
+                                    [class.badge-activo]="emprendimiento()?.estado === 'publicado'"
+                                    [class.badge-inactivo]="emprendimiento()?.estado !== 'publicado'">
+                                    {{ etiquetaEstado(emprendimiento()?.estado ?? '') }}
+                                </span>
+                            </div>
+                            @if (emprendimiento()?.nombre_categoria) {
+                                <div class="dato">
+                                    <span class="etiqueta">Categoría</span>
+                                    <span class="valor">{{ emprendimiento()?.nombre_categoria }}</span>
+                                </div>
+                            }
+                            @if (emprendimiento()?.descripcion) {
+                                <div class="dato dato-ancho">
+                                    <span class="etiqueta">Descripción</span>
+                                    <span class="valor">{{ emprendimiento()?.descripcion }}</span>
+                                </div>
+                            }
+                            @if (emprendimiento()?.telefono) {
+                                <div class="dato">
+                                    <span class="etiqueta">Teléfono</span>
+                                    <span class="valor">{{ emprendimiento()?.telefono }}</span>
+                                </div>
+                            }
+                            @if (emprendimiento()?.correo_contacto) {
+                                <div class="dato">
+                                    <span class="etiqueta">Correo de contacto</span>
+                                    <span class="valor">{{ emprendimiento()?.correo_contacto }}</span>
+                                </div>
+                            }
+                            @if (emprendimiento()?.whatsapp) {
+                                <div class="dato">
+                                    <span class="etiqueta">WhatsApp</span>
+                                    <span class="valor">{{ emprendimiento()?.whatsapp }}</span>
+                                </div>
+                            }
+                            @if (emprendimiento()?.instagram_url) {
+                                <div class="dato">
+                                    <span class="etiqueta">Instagram</span>
+                                    <a [href]="emprendimiento()?.instagram_url" target="_blank" rel="noopener noreferrer" class="valor">
+                                        {{ emprendimiento()?.instagram_url }}
+                                    </a>
+                                </div>
+                            }
+                            @if (emprendimiento()?.facebook_url) {
+                                <div class="dato">
+                                    <span class="etiqueta">Facebook</span>
+                                    <a [href]="emprendimiento()?.facebook_url" target="_blank" rel="noopener noreferrer" class="valor">
+                                        {{ emprendimiento()?.facebook_url }}
+                                    </a>
+                                </div>
+                            }
+                            @if (emprendimiento()?.sitio_web_url) {
+                                <div class="dato">
+                                    <span class="etiqueta">Sitio web</span>
+                                    <a [href]="emprendimiento()?.sitio_web_url" target="_blank" rel="noopener noreferrer" class="valor">
+                                        {{ emprendimiento()?.sitio_web_url }}
+                                    </a>
+                                </div>
+                            }
+                        </div>
+
+                        @if (emprendimiento()?.estado === 'pendiente_revision') {
+                            <p class="mfa-subtitulo" style="margin-top:1rem;">
+                                Tu emprendimiento está siendo revisado por el equipo de Impulsa Ipiales.
+                                Recibirás una notificación cuando sea aprobado y publicado en el catálogo.
+                            </p>
+                        }
+                    }
+
+                    <!-- Formulario de registro de emprendimiento -->
+                    @if (mostrarFormEmprendimiento()) {
+                        <div class="mfa-pasos-panel">
+                            <h3>Registra tu negocio</h3>
+                            <p class="mfa-subtitulo">
+                                Completa la información de tu emprendimiento. Una vez enviado, quedará
+                                en <strong>revisión</strong> antes de publicarse en el catálogo.
+                            </p>
+
+                            <form [formGroup]="formEmprendimiento" (ngSubmit)="guardarEmprendimiento()">
+
+                                <!-- Nombre (obligatorio) -->
+                                <div class="campo">
+                                    <label for="empNombre">Nombre del negocio <span style="color:var(--color-error,#c0392b)">*</span></label>
+                                    <input
+                                        id="empNombre"
+                                        type="text"
+                                        formControlName="nombre"
+                                        placeholder="Ej. Tienda Artesanal La Cocha"
+                                        maxlength="150"
+                                    />
+                                    @if (formEmprendimiento.controls.nombre.invalid && formEmprendimiento.controls.nombre.touched) {
+                                        <small class="error-campo">El nombre del negocio es obligatorio.</small>
+                                    }
+                                </div>
+
+                                <!-- Categoría -->
+                                <div class="campo">
+                                    <label for="empCategoria">Categoría</label>
+                                    <select id="empCategoria" formControlName="id_categoria_emprendimiento">
+                                        <option [value]="null">— Sin categoría —</option>
+                                        @for (cat of categorias(); track cat.id) {
+                                            <option [value]="cat.id">{{ cat.nombre }}</option>
+                                        }
+                                    </select>
+                                </div>
+
+                                <!-- Descripción -->
+                                <div class="campo">
+                                    <label for="empDescripcion">Descripción</label>
+                                    <textarea
+                                        id="empDescripcion"
+                                        formControlName="descripcion"
+                                        rows="4"
+                                        placeholder="Describe brevemente tu negocio, productos o servicios..."
+                                    ></textarea>
+                                </div>
+
+                                <!-- Teléfono y correo de contacto -->
+                                <div class="grid-datos" style="margin-bottom:0;">
+                                    <div class="campo">
+                                        <label for="empTelefono">Teléfono de contacto</label>
+                                        <input
+                                            id="empTelefono"
+                                            type="tel"
+                                            formControlName="telefono_contacto"
+                                            placeholder="Ej. +57 300 000 0000"
+                                        />
+                                    </div>
+                                    <div class="campo">
+                                        <label for="empCorreo">Correo de contacto</label>
+                                        <input
+                                            id="empCorreo"
+                                            type="email"
+                                            formControlName="correo_contacto"
+                                            placeholder="contacto@minegocio.com"
+                                        />
+                                        @if (formEmprendimiento.controls.correo_contacto.invalid && formEmprendimiento.controls.correo_contacto.touched) {
+                                            <small class="error-campo">Ingresa un correo electrónico válido.</small>
+                                        }
+                                    </div>
+                                </div>
+
+                                <!-- Redes sociales y enlaces -->
+                                <fieldset class="campo" style="border:1px solid #e0e0e0;border-radius:8px;padding:1rem;">
+                                    <legend style="font-weight:600;padding:0 0.5rem;">Redes sociales y enlaces</legend>
+
+                                    <div class="campo">
+                                        <label for="empWhatsapp">WhatsApp</label>
+                                        <input
+                                            id="empWhatsapp"
+                                            type="tel"
+                                            formControlName="whatsapp"
+                                            placeholder="Ej. +57 300 000 0000"
+                                        />
+                                    </div>
+                                    <div class="campo">
+                                        <label for="empInstagram">Instagram (URL)</label>
+                                        <input
+                                            id="empInstagram"
+                                            type="url"
+                                            formControlName="instagram_url"
+                                            placeholder="https://www.instagram.com/minegocio"
+                                        />
+                                    </div>
+                                    <div class="campo">
+                                        <label for="empFacebook">Facebook (URL)</label>
+                                        <input
+                                            id="empFacebook"
+                                            type="url"
+                                            formControlName="facebook_url"
+                                            placeholder="https://www.facebook.com/minegocio"
+                                        />
+                                    </div>
+                                    <div class="campo">
+                                        <label for="empSitio">Sitio web (URL)</label>
+                                        <input
+                                            id="empSitio"
+                                            type="url"
+                                            formControlName="sitio_web_url"
+                                            placeholder="https://www.minegocio.com"
+                                        />
+                                    </div>
+                                </fieldset>
+
+                                <div class="botones-fila" style="margin-top:1.25rem;">
+                                    <button
+                                        type="submit"
+                                        class="btn-mfa-activar"
+                                        [disabled]="guardandoEmprendimiento() || formEmprendimiento.invalid"
+                                    >
+                                        {{ guardandoEmprendimiento() ? 'Registrando...' : 'Registrar mi emprendimiento' }}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    }
                 </section>
             }
         }
