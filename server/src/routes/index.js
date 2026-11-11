@@ -11,5 +11,6 @@ router.use('/auth', authRoutes);
 router.use('/categorias', categoriasRoutes);
 router.use('/politicas', politicasRoutes);
 router.use('/moderacion', moderacionRoutes);
+router.use('/emprendimientos', require('../modules/emprendimientos/emprendimientos.routes'));
 
 module.exports = router;

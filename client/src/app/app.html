@@ -1,6 +1,7 @@
 <nav class="nav-principal">
   <div class="nav-izq">
     <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
+    <a routerLink="/catalogo" routerLinkActive="activo">Catálogo</a>
     @if (authService.estaAutenticado()) {
       <a routerLink="/panel" routerLinkActive="activo">Mi Panel</a>
       @if (authService.usuario()?.rol === 'administrador') {
