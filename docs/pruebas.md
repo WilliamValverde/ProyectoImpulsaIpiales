@@ -34,6 +34,9 @@ Verificar que el MVP funciona de punta a punta y que los controles de acceso, mo
 | CP-16 | Se visita un perfil público | Se registra la vista según la regla de deduplicación definida. | HU-17 |
 | CP-17 | Un emprendedor consulta estadísticas | Solo se muestran datos de su propio negocio/publicaciones. | HU-18 |
 | CP-18 | El endpoint público recibe un parámetro malformado | Se responde con error controlado; no se filtra información interna. | RNF-01/RNF-08 |
+| CP-19 | Registro de emprendimiento por emprendedor autenticado | Se persiste el perfil asociado a `id_usuario` con estado `pendiente_revision` y se retorna `201 Created`. | HU-03 |
+| CP-20 | Emprendedor edita su propio emprendimiento | Los cambios se persisten y el estado cambia automáticamente a `pendiente_revision` para re-moderación. | HU-04 |
+| CP-21 | Intento de enviar `id_usuario` distinto al del token JWT al actualizar | El backend ignora o deniega el `id_usuario` ajeno y procesa únicamente la identidad de `req.user.id`. | HU-04/RNF-02 |
 
 Los códigos HTTP exactos se formalizarán en el contrato de la API. No devolver detalles internos, SQL, claves ni trazas al cliente en producción.
 
@@ -58,7 +61,7 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 - **Administrador de prueba:** `admin@impulsa.local` / Contraseña: `Admin1234` (`rol = 'administrador'`)
 - **Emprendedor de prueba:** `emprendedor.demo@impulsa.local` / Contraseña: `Emprendedor1234` (`rol = 'emprendedor'`)
 
-### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-13, HU-14 y HU-16)
+### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-03, HU-04, HU-13, HU-14 y HU-16)
 
 | Caso | Endpoint / Flujo | Entrada de prueba | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|
@@ -73,3 +76,6 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 | **CP-12** | `GET /api/v1/politicas/estado-aceptacion` y panel del emprendedor | Usuario autenticado intenta acceder a la gestión sin haber aceptado la política vigente | Se bloquea la visualización de las herramientas de gestión y se exige la lectura y aceptación explícita de la política vigente | Se presenta el aviso/modal bloqueante de políticas en `/panel`; tras aceptar (`POST /api/v1/politicas/aceptar`), el panel de gestión se desbloquea inmediatamente | **Aprobado** |
 | **CP-14** | `GET /api/v1/moderacion/*` y ruta `/moderacion` | Acceso sin sesión (visitante) o con token de rol `emprendedor` | Visitante recibe `401 Unauthorized` y es redirigido a `/login`; emprendedor recibe `403 Forbidden` (`No tiene permisos para realizar esta acción.`) y es redirigido a `/panel` por `adminGuard` | `401` y `403` verificados en backend; protección de ruta con `authGuard` + `adminGuard` verificada en Angular | **Aprobado** |
 | **CP-15** | `POST /api/v1/moderacion/acciones` | Administrador (`admin@impulsa.local`) ejecuta acción `ocultar` o `aprobar` sobre una publicación con detalle de auditoría | Transacción MySQL actualiza el estado en `productos_servicios`, inserta fila de auditoría en `acciones_moderacion` y resuelve el reporte si se vincula `idReporte` | `201 Created`, estado actualizado en BD, registro persistido en `acciones_moderacion` y visible en la pestaña Historial | **Aprobado** |
+| **CP-19** | `POST /api/v1/emprendimientos` | Nombre válido, categoría activa, descripción, al menos un canal de contacto | `201 Created`, emprendimiento guardado con `estado = 'pendiente_revision'` asociado a `req.user.id` | `201 Created`, validaciones de formato ejecutadas, persistencia correcta en BD y recarga reactiva en panel | **Aprobado** |
+| **CP-20** | `PUT /api/v1/emprendimientos/mi-perfil` | Modificación de nombre/descripción/contacto de emprendimiento existente | `200 OK`, cambios guardados y `estado` forzado a `pendiente_revision` | `200 OK`, cambios aplicados, estado restablecido a `pendiente_revision` para moderación | **Aprobado** |
+| **CP-21** | `PUT /api/v1/emprendimientos/mi-perfil` | Petición con cuerpo que intenta inyectar `{ id_usuario: 999 }` | La consulta opera exclusivamente sobre `req.user.id` del token JWT verificado; no se modifica el negocio ajeno | Se utiliza de forma segura `req.user.id` proveniente del middleware de autenticación (RNF-02) | **Aprobado** |

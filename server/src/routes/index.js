@@ -6,10 +6,12 @@ const authRoutes = require('../modules/auth/auth.routes');
 const categoriasRoutes = require('../modules/categorias/categorias.routes');
 const politicasRoutes = require('../modules/politicas/politicas.routes');
 const moderacionRoutes = require('../modules/moderacion/moderacion.routes');
+const emprendimientosRoutes = require('../modules/emprendimientos/emprendimientos.routes');
 
 router.use('/auth', authRoutes);
 router.use('/categorias', categoriasRoutes);
 router.use('/politicas', politicasRoutes);
 router.use('/moderacion', moderacionRoutes);
+router.use('/emprendimientos', emprendimientosRoutes);
 
 module.exports = router;

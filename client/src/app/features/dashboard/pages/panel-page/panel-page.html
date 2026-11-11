@@ -2,363 +2,545 @@
     <header class="panel-header">
         <div>
             @if (usuario()?.rol === 'administrador') {
-                <h1>Panel de Administración</h1>
-                <p class="subtitulo">Bienvenido al espacio de supervisión, seguridad y moderación de Impulsa Ipiales.</p>
+            <h1>Panel de Administración</h1>
+            <p class="subtitulo">Bienvenido al espacio de supervisión, seguridad y moderación de Impulsa Ipiales.</p>
             } @else {
-                <h1>Panel del Emprendedor</h1>
-                <p class="subtitulo">Bienvenido a tu espacio de gestión comercial en Impulsa Ipiales.</p>
+            <h1>Panel del Emprendedor</h1>
+            <p class="subtitulo">Bienvenido a tu espacio de gestión comercial en Impulsa Ipiales.</p>
             }
         </div>
-        <button
-            type="button"
-            class="btn-logout"
-            (click)="cerrarSesion()"
-            [disabled]="cerrandoSesion()"
-        >
+        <button type="button" class="btn-logout" (click)="cerrarSesion()" [disabled]="cerrandoSesion()">
             {{ cerrandoSesion() ? 'Cerrando sesión...' : 'Cerrar sesión' }}
         </button>
     </header>
 
     @if (usuario()) {
-        @if (cargandoPolitica() && usuario()?.rol !== 'administrador') {
-            <div class="cargando">
-                <p>Verificando estado de políticas de publicación...</p>
+    @if (cargandoPolitica() && usuario()?.rol !== 'administrador') {
+    <div class="cargando">
+        <p>Verificando estado de políticas de publicación...</p>
+    </div>
+    } @else if (!politicaAceptada() && usuario()?.rol !== 'administrador') {
+    <!-- HU-14: Vista / Tarjeta destacada de Políticas de Publicación (Solo para emprendedores) -->
+    <section class="tarjeta politica-card">
+        <div class="politica-header">
+            <div>
+                <h2>Políticas de Publicación</h2>
+                <p class="politica-subtitulo">
+                    Antes de gestionar tu emprendimiento y publicar productos o servicios, debes leer y aceptar los
+                    términos vigentes de publicación.
+                </p>
             </div>
-        } @else if (!politicaAceptada() && usuario()?.rol !== 'administrador') {
-            <!-- HU-14: Vista / Tarjeta destacada de Políticas de Publicación (Solo para emprendedores) -->
-            <section class="tarjeta politica-card">
-                <div class="politica-header">
-                    <div>
-                        <h2>Políticas de Publicación</h2>
-                        <p class="politica-subtitulo">
-                            Antes de gestionar tu emprendimiento y publicar productos o servicios, debes leer y aceptar los términos vigentes de publicación.
-                        </p>
+            @if (politicaVigente()) {
+            <span class="badge badge-rol">Versión {{ politicaVigente()?.version }}</span>
+            }
+        </div>
+
+        @if (errorPolitica()) {
+        <div class="alerta alerta-error" role="alert">{{ errorPolitica() }}</div>
+        }
+
+        @if (politicaVigente()) {
+        <div class="politica-contenido">
+            <p>{{ politicaVigente()?.contenido }}</p>
+        </div>
+
+        <div class="politica-acciones">
+            <button type="button" class="btn-mfa-activar" (click)="aceptarPolitica()" [disabled]="aceptandoPolitica()">
+                {{ aceptandoPolitica() ? 'Registrando aceptación...' : 'Aceptar y continuar' }}
+            </button>
+        </div>
+        } @else {
+        <div class="politica-acciones">
+            <button type="button" class="btn-cancelar-mfa" (click)="verificarEstadoPolitica()">
+                Reintentar carga de política
+            </button>
+        </div>
+        }
+    </section>
+    } @else {
+    <!-- Sección compartida: Datos generales de la cuenta -->
+    <section class="tarjeta perfil-card">
+        <h2>Datos de la cuenta</h2>
+        <div class="grid-datos">
+            <div class="dato">
+                <span class="etiqueta">Nombre completo</span>
+                <strong class="valor">{{ usuario()?.nombre }}</strong>
+            </div>
+            <div class="dato">
+                <span class="etiqueta">Correo electrónico</span>
+                <strong class="valor">{{ usuario()?.correo }}</strong>
+            </div>
+            <div class="dato">
+                <span class="etiqueta">Rol asignado</span>
+                <span class="badge badge-rol">{{ usuario()?.rol }}</span>
+            </div>
+            <div class="dato">
+                <span class="etiqueta">Estado de la cuenta</span>
+                <span class="badge badge-estado">{{ usuario()?.estado }}</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección compartida: Seguridad de la cuenta — Verificación en dos pasos (TOTP / 2FA - HU-13) -->
+    <section class="tarjeta mfa-card">
+        <div class="mfa-header">
+            <div>
+                <h2>Seguridad de la cuenta — Verificación en dos pasos (2FA / TOTP)</h2>
+                <p class="mfa-subtitulo">
+                    Protege el acceso a tu cuenta exigiendo un código temporal de 6 dígitos generado por tu teléfono al
+                    iniciar sesión.
+                </p>
+            </div>
+            <span class="badge" [class.badge-activo]="usuario()?.mfaHabilitado"
+                [class.badge-inactivo]="!usuario()?.mfaHabilitado">
+                {{ usuario()?.mfaHabilitado ? 'Activo' : 'Inactivo' }}
+            </span>
+        </div>
+
+        @if (mensajeExitoMfa()) {
+        <div class="alerta alerta-exito" role="status">{{ mensajeExitoMfa() }}</div>
+        }
+        @if (errorMfa()) {
+        <div class="alerta alerta-error" role="alert">{{ errorMfa() }}</div>
+        }
+
+        <!-- Estado: Inactivo (sin configurar) -->
+        @if (!usuario()?.mfaHabilitado && !configurandoMfa()) {
+        <div class="mfa-accion-inicial">
+            <p>
+                Actualmente tu cuenta solo requiere correo y contraseña para ingresar.
+                Activa la verificación en dos pasos con Google Authenticator, Microsoft Authenticator u otra app
+                compatible para mayor seguridad.
+            </p>
+            <button type="button" class="btn-mfa-activar" (click)="iniciarConfiguracion()" [disabled]="cargandoMfa()">
+                {{ cargandoMfa() ? 'Preparando configuración...' : 'Configurar verificación en dos pasos' }}
+            </button>
+        </div>
+        }
+
+        <!-- Flujo de configuración paso a paso -->
+        @if (configurandoMfa() && datosConfigMfa()) {
+        <div class="mfa-pasos-panel">
+            <h3>Configuración de tu aplicación autenticadora</h3>
+
+            <div class="paso-item">
+                <span class="paso-num">1</span>
+                <div class="paso-contenido">
+                    <strong>Clave manual para tu app autenticadora:</strong>
+                    <p class="paso-instruccion">
+                        Abre Google Authenticator o Microsoft Authenticator, elige <em>"Ingresar clave de
+                            configuración"</em> e introduce la siguiente clave:
+                    </p>
+                    <div class="secreto-caja">
+                        <code>{{ datosConfigMfa()?.secretoManual }}</code>
+                        <button type="button" class="btn-copiar"
+                            (click)="copiarTexto(datosConfigMfa()?.secretoManual || '')">
+                            {{ codigoCopiado() ? '¡Copiado!' : 'Copiar clave' }}
+                        </button>
                     </div>
-                    @if (politicaVigente()) {
-                        <span class="badge badge-rol">Versión {{ politicaVigente()?.version }}</span>
+                </div>
+            </div>
+
+            <div class="paso-item aviso-recuperacion">
+                <span class="paso-num">2</span>
+                <div class="paso-contenido">
+                    <strong>Código de recuperación de emergencia:</strong>
+                    <p class="paso-instruccion">
+                        Guarda este código en un lugar seguro (por ejemplo, anotado en papel o en tu gestor de
+                        contraseñas).
+                        <strong>Solo se muestra esta vez</strong> y te permitirá iniciar sesión si pierdes acceso a tu
+                        teléfono:
+                    </p>
+                    <div class="recuperacion-caja">
+                        <code>{{ datosConfigMfa()?.codigoRecuperacion }}</code>
+                        <button type="button" class="btn-copiar"
+                            (click)="copiarTexto(datosConfigMfa()?.codigoRecuperacion || '')">
+                            Copiar código
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="paso-item">
+                <span class="paso-num">3</span>
+                <div class="paso-contenido">
+                    <strong>Confirma la activación ingresando el código de 6 dígitos:</strong>
+                    <p class="paso-instruccion">
+                        Ingresa el código numérico de 6 dígitos que muestra tu app autenticadora para confirmar que
+                        quedó configurada correctamente:
+                    </p>
+
+                    <form [formGroup]="formActivar" (ngSubmit)="confirmarActivacion()" class="form-confirmar-mfa">
+                        <div class="campo-inline">
+                            <input type="text" formControlName="codigo" placeholder="Ej. 123456"
+                                class="input-codigo-mfa" maxlength="6" />
+                            <button type="submit" class="btn-confirmar-mfa"
+                                [disabled]="cargandoMfa() || formActivar.invalid">
+                                {{ cargandoMfa() ? 'Verificando...' : 'Confirmar y activar 2FA' }}
+                            </button>
+                            <button type="button" class="btn-cancelar-mfa" (click)="cancelarConfiguracion()"
+                                [disabled]="cargandoMfa()">
+                                Cancelar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        }
+
+        <!-- Estado: Activo -->
+        @if (usuario()?.mfaHabilitado && !desactivandoMfa()) {
+        <div class="mfa-activo-panel">
+            <p class="mfa-estado-texto">
+                Tu cuenta está protegida con verificación en dos pasos (TOTP). Se te solicitará el código temporal de tu
+                aplicación autenticadora en cada inicio de sesión.
+            </p>
+            @if (usuario()?.mfaConfiguradoEn) {
+            <small class="mfa-fecha">Activado el: {{ usuario()?.mfaConfiguradoEn | date:'medium' }}</small>
+            }
+            <div class="mfa-acciones">
+                <button type="button" class="btn-mfa-desactivar" (click)="abrirDesactivar()" [disabled]="cargandoMfa()">
+                    Desactivar verificación en dos pasos
+                </button>
+            </div>
+        </div>
+        }
+
+        <!-- Formulario de Desactivación -->
+        @if (desactivandoMfa()) {
+        <div class="mfa-desactivar-panel">
+            <h3>Confirmar desactivación de verificación en dos pasos</h3>
+            <p class="mfa-aviso-desactivar">
+                Por motivos de seguridad, para desactivar el segundo factor debes confirmar tu contraseña actual y un
+                código generado por tu app (o tu código de recuperación).
+            </p>
+
+            <form [formGroup]="formDesactivar" (ngSubmit)="confirmarDesactivacion()">
+                <div class="campo">
+                    <label for="passwordDesactivar">Contraseña actual</label>
+                    <input id="passwordDesactivar" type="password" formControlName="password"
+                        autocomplete="current-password" placeholder="••••••••" />
+                </div>
+
+                <div class="campo">
+                    <label for="codigoDesactivar">Código de 6 dígitos o código de recuperación</label>
+                    <input id="codigoDesactivar" type="text" formControlName="codigo"
+                        placeholder="Ej. 123456 o XXXX-XXXX-XXXX-XXXX" autocomplete="one-time-code" />
+                </div>
+
+                <div class="botones-fila">
+                    <button type="submit" class="btn-peligro" [disabled]="cargandoMfa() || formDesactivar.invalid">
+                        {{ cargandoMfa() ? 'Desactivando...' : 'Confirmar desactivación' }}
+                    </button>
+                    <button type="button" class="btn-cancelar-mfa" (click)="cancelarDesactivar()"
+                        [disabled]="cargandoMfa()">
+                        Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+        }
+    </section>
+
+    <!-- Sección exclusiva según el rol -->
+    @if (usuario()?.rol === 'administrador') {
+    <!-- Exclusivo para administrador: Gestión y Moderación de la Plataforma -->
+    <section class="tarjeta admin-gestion-card">
+        <div class="admin-gestion-header">
+            <div class="admin-icono">🛡️</div>
+            <div>
+                <h2>Gestión y Moderación de la Plataforma</h2>
+                <p class="subtitulo-seccion">
+                    Como administrador, tienes acceso a las herramientas de control y aseguramiento de calidad de
+                    Impulsa Ipiales.
+                </p>
+            </div>
+        </div>
+
+        <div class="admin-funciones-grid">
+            <div class="admin-funcion-item">
+                <span class="funcion-icono">📋</span>
+                <div>
+                    <strong>Revisión de Emprendimientos</strong>
+                    <p>Supervisa y aprueba nuevos perfiles comerciales antes de su publicación en el catálogo.</p>
+                </div>
+            </div>
+            <div class="admin-funcion-item">
+                <span class="funcion-icono">📦</span>
+                <div>
+                    <strong>Moderación de Publicaciones</strong>
+                    <p>Revisa productos y servicios, oculta contenidos indebidos o restablece publicaciones aptas.</p>
+                </div>
+            </div>
+            <div class="admin-funcion-item">
+                <span class="funcion-icono">⚠️</span>
+                <div>
+                    <strong>Atención de Reportes</strong>
+                    <p>Gestiona los reportes ciudadanos por infracción de normas o posible actividad ilícita.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="admin-acciones">
+            <a routerLink="/moderacion" class="btn-ir-moderacion">
+                Ir a la Bandeja de Moderación
+            </a>
+        </div>
+    </section>
+    } @else if (usuario()?.rol === 'emprendedor') {
+    <!-- HU-03 & HU-04: Gestión de Mi Emprendimiento -->
+    <section class="tarjeta emprendimiento-card">
+        @if (mensajeExitoEmprendimiento()) {
+        <div class="alerta alerta-exito" role="status">{{ mensajeExitoEmprendimiento() }}</div>
+        }
+        @if (errorEmprendimiento()) {
+        <div class="alerta alerta-error" role="alert">{{ errorEmprendimiento() }}</div>
+        }
+
+        <!-- Estado: cargando perfil de emprendimiento -->
+        @if (cargandoEmprendimiento()) {
+        <div class="cargando">
+            <p>Cargando información de tu emprendimiento...</p>
+        </div>
+        }
+
+        <!-- Tarjeta de solo lectura: el usuario ya tiene un emprendimiento y no está editando -->
+        @if (emprendimiento() && !modoEdicion() && !cargandoEmprendimiento()) {
+        <div class="emprendimiento-header">
+            <div class="emprendimiento-header-titulo">
+                <div class="placeholder-icono">🏪</div>
+                <h2>Mi Emprendimiento</h2>
+            </div>
+            <button type="button" class="btn-editar-perfil" (click)="iniciarEdicion()">
+                ✏️ Editar
+            </button>
+        </div>
+
+        @if (emprendimiento()?.estado === 'pendiente_revision') {
+        <div class="alerta alerta-info" role="status" style="margin-bottom: 1.25rem;">
+            ℹ️ Tu emprendimiento se encuentra en revisión por el equipo de moderación antes de publicarse en el
+            catálogo.
+        </div>
+        }
+
+        <div class="grid-datos">
+            <div class="dato">
+                <span class="etiqueta">Nombre del negocio</span>
+                <strong class="valor">{{ emprendimiento()?.nombre }}</strong>
+            </div>
+            <div class="dato">
+                <span class="etiqueta">Estado</span>
+                <span class="badge" [class.badge-activo]="emprendimiento()?.estado === 'publicado'"
+                    [class.badge-inactivo]="emprendimiento()?.estado !== 'publicado'">
+                    {{ etiquetaEstado(emprendimiento()?.estado ?? '') }}
+                </span>
+            </div>
+            @if (emprendimiento()?.nombre_categoria) {
+            <div class="dato">
+                <span class="etiqueta">Categoría</span>
+                <span class="valor">{{ emprendimiento()?.nombre_categoria }}</span>
+            </div>
+            }
+            @if (emprendimiento()?.telefono) {
+            <div class="dato">
+                <span class="etiqueta">Teléfono de contacto</span>
+                <span class="valor">{{ emprendimiento()?.telefono }}</span>
+            </div>
+            }
+            @if (emprendimiento()?.whatsapp) {
+            <div class="dato">
+                <span class="etiqueta">WhatsApp</span>
+                <span class="valor">{{ emprendimiento()?.whatsapp }}</span>
+            </div>
+            }
+            @if (emprendimiento()?.correo_contacto) {
+            <div class="dato">
+                <span class="etiqueta">Correo de contacto</span>
+                <span class="valor">{{ emprendimiento()?.correo_contacto }}</span>
+            </div>
+            }
+            @if (emprendimiento()?.descripcion) {
+            <div class="dato dato-ancho">
+                <span class="etiqueta">Descripción</span>
+                <p class="valor" style="white-space: pre-line; margin: 0.25rem 0 0;">{{ emprendimiento()?.descripcion }}
+                </p>
+            </div>
+            }
+            @if (emprendimiento()?.instagram_url || emprendimiento()?.facebook_url || emprendimiento()?.sitio_web_url) {
+            <div class="dato dato-ancho">
+                <span class="etiqueta">Enlaces y redes sociales</span>
+                <div style="display:flex; flex-wrap:wrap; gap:0.75rem; margin-top:0.25rem;">
+                    @if (emprendimiento()?.instagram_url) {
+                    <a [href]="emprendimiento()?.instagram_url" target="_blank" rel="noopener noreferrer">Instagram</a>
+                    }
+                    @if (emprendimiento()?.facebook_url) {
+                    <a [href]="emprendimiento()?.facebook_url" target="_blank" rel="noopener noreferrer">Facebook</a>
+                    }
+                    @if (emprendimiento()?.sitio_web_url) {
+                    <a [href]="emprendimiento()?.sitio_web_url" target="_blank" rel="noopener noreferrer">Sitio web</a>
+                    }
+                </div>
+            </div>
+            }
+        </div>
+        }
+
+        <!-- Formulario de registro o edición -->
+        @if ((mostrarFormEmprendimiento() || modoEdicion()) && !cargandoEmprendimiento()) {
+        <div class="formulario-emprendimiento">
+            <div class="emprendimiento-header">
+                <div class="placeholder-icono">🏪</div>
+                <div>
+                    <h2>{{ modoEdicion() ? 'Editar Mi Emprendimiento' : 'Registrar Mi Emprendimiento' }}</h2>
+                    <p class="placeholder-texto" style="margin-top:0.25rem;">
+                        {{ modoEdicion() ? 'Modifica la información de tu negocio. Al guardar, el perfil volverá a
+                        revisión de moderación antes de reflejar cambios públicos.' : 'Completa la información esencial
+                        de tu negocio para iniciar el proceso de revisión y publicación.' }}
+                    </p>
+                </div>
+            </div>
+
+            <form [formGroup]="formEmprendimiento" (ngSubmit)="guardarEmprendimiento()" novalidate>
+                <div class="campo">
+                    <label for="empNombre">Nombre del negocio <span class="requerido">*</span></label>
+                    <input id="empNombre" type="text" formControlName="nombre" placeholder="Ej. Artesanías del Sur"
+                        maxlength="150" />
+                    @if (formEmprendimiento.controls.nombre.invalid &&
+                    formEmprendimiento.controls.nombre.touched) {
+                    <small class="error-campo">El nombre es obligatorio y debe tener entre 3 y 150 caracteres.</small>
                     }
                 </div>
 
-                @if (errorPolitica()) {
-                    <div class="alerta alerta-error" role="alert">{{ errorPolitica() }}</div>
-                }
-
-                @if (politicaVigente()) {
-                    <div class="politica-contenido">
-                        <p>{{ politicaVigente()?.contenido }}</p>
-                    </div>
-
-                    <div class="politica-acciones">
-                        <button
-                            type="button"
-                            class="btn-mfa-activar"
-                            (click)="aceptarPolitica()"
-                            [disabled]="aceptandoPolitica()"
-                        >
-                            {{ aceptandoPolitica() ? 'Registrando aceptación...' : 'Aceptar y continuar' }}
-                        </button>
-                    </div>
-                } @else {
-                    <div class="politica-acciones">
-                        <button
-                            type="button"
-                            class="btn-cancelar-mfa"
-                            (click)="verificarEstadoPolitica()"
-                        >
-                            Reintentar carga de política
-                        </button>
-                    </div>
-                }
-            </section>
-        } @else {
-            <!-- Sección compartida: Datos generales de la cuenta -->
-            <section class="tarjeta perfil-card">
-                <h2>Datos de la cuenta</h2>
-                <div class="grid-datos">
-                    <div class="dato">
-                        <span class="etiqueta">Nombre completo</span>
-                        <strong class="valor">{{ usuario()?.nombre }}</strong>
-                    </div>
-                    <div class="dato">
-                        <span class="etiqueta">Correo electrónico</span>
-                        <strong class="valor">{{ usuario()?.correo }}</strong>
-                    </div>
-                    <div class="dato">
-                        <span class="etiqueta">Rol asignado</span>
-                        <span class="badge badge-rol">{{ usuario()?.rol }}</span>
-                    </div>
-                    <div class="dato">
-                        <span class="etiqueta">Estado de la cuenta</span>
-                        <span class="badge badge-estado">{{ usuario()?.estado }}</span>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Sección compartida: Seguridad de la cuenta — Verificación en dos pasos (TOTP / 2FA - HU-13) -->
-            <section class="tarjeta mfa-card">
-                <div class="mfa-header">
-                    <div>
-                        <h2>Seguridad de la cuenta — Verificación en dos pasos (2FA / TOTP)</h2>
-                        <p class="mfa-subtitulo">
-                            Protege el acceso a tu cuenta exigiendo un código temporal de 6 dígitos generado por tu teléfono al iniciar sesión.
-                        </p>
-                    </div>
-                    <span class="badge" [class.badge-activo]="usuario()?.mfaHabilitado" [class.badge-inactivo]="!usuario()?.mfaHabilitado">
-                        {{ usuario()?.mfaHabilitado ? 'Activo' : 'Inactivo' }}
-                    </span>
-                </div>
-
-                @if (mensajeExitoMfa()) {
-                    <div class="alerta alerta-exito" role="status">{{ mensajeExitoMfa() }}</div>
-                }
-                @if (errorMfa()) {
-                    <div class="alerta alerta-error" role="alert">{{ errorMfa() }}</div>
-                }
-
-                <!-- Estado: Inactivo (sin configurar) -->
-                @if (!usuario()?.mfaHabilitado && !configurandoMfa()) {
-                    <div class="mfa-accion-inicial">
-                        <p>
-                            Actualmente tu cuenta solo requiere correo y contraseña para ingresar.
-                            Activa la verificación en dos pasos con Google Authenticator, Microsoft Authenticator u otra app compatible para mayor seguridad.
-                        </p>
-                        <button
-                            type="button"
-                            class="btn-mfa-activar"
-                            (click)="iniciarConfiguracion()"
-                            [disabled]="cargandoMfa()"
-                        >
-                            {{ cargandoMfa() ? 'Preparando configuración...' : 'Configurar verificación en dos pasos' }}
-                        </button>
-                    </div>
-                }
-
-                <!-- Flujo de configuración paso a paso -->
-                @if (configurandoMfa() && datosConfigMfa()) {
-                    <div class="mfa-pasos-panel">
-                        <h3>Configuración de tu aplicación autenticadora</h3>
-
-                        <div class="paso-item">
-                            <span class="paso-num">1</span>
-                            <div class="paso-contenido">
-                                <strong>Clave manual para tu app autenticadora:</strong>
-                                <p class="paso-instruccion">
-                                    Abre Google Authenticator o Microsoft Authenticator, elige <em>"Ingresar clave de configuración"</em> e introduce la siguiente clave:
-                                </p>
-                                <div class="secreto-caja">
-                                    <code>{{ datosConfigMfa()?.secretoManual }}</code>
-                                    <button
-                                        type="button"
-                                        class="btn-copiar"
-                                        (click)="copiarTexto(datosConfigMfa()?.secretoManual || '')"
-                                    >
-                                        {{ codigoCopiado() ? '¡Copiado!' : 'Copiar clave' }}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="paso-item aviso-recuperacion">
-                            <span class="paso-num">2</span>
-                            <div class="paso-contenido">
-                                <strong>Código de recuperación de emergencia:</strong>
-                                <p class="paso-instruccion">
-                                    Guarda este código en un lugar seguro (por ejemplo, anotado en papel o en tu gestor de contraseñas).
-                                    <strong>Solo se muestra esta vez</strong> y te permitirá iniciar sesión si pierdes acceso a tu teléfono:
-                                </p>
-                                <div class="recuperacion-caja">
-                                    <code>{{ datosConfigMfa()?.codigoRecuperacion }}</code>
-                                    <button
-                                        type="button"
-                                        class="btn-copiar"
-                                        (click)="copiarTexto(datosConfigMfa()?.codigoRecuperacion || '')"
-                                    >
-                                        Copiar código
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="paso-item">
-                            <span class="paso-num">3</span>
-                            <div class="paso-contenido">
-                                <strong>Confirma la activación ingresando el código de 6 dígitos:</strong>
-                                <p class="paso-instruccion">
-                                    Ingresa el código numérico de 6 dígitos que muestra tu app autenticadora para confirmar que quedó configurada correctamente:
-                                </p>
-
-                                <form [formGroup]="formActivar" (ngSubmit)="confirmarActivacion()" class="form-confirmar-mfa">
-                                    <div class="campo-inline">
-                                        <input
-                                            type="text"
-                                            formControlName="codigo"
-                                            placeholder="Ej. 123456"
-                                            class="input-codigo-mfa"
-                                            maxlength="6"
-                                        />
-                                        <button
-                                            type="submit"
-                                            class="btn-confirmar-mfa"
-                                            [disabled]="cargandoMfa() || formActivar.invalid"
-                                        >
-                                            {{ cargandoMfa() ? 'Verificando...' : 'Confirmar y activar 2FA' }}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="btn-cancelar-mfa"
-                                            (click)="cancelarConfiguracion()"
-                                            [disabled]="cargandoMfa()"
-                                        >
-                                            Cancelar
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                }
-
-                <!-- Estado: Activo -->
-                @if (usuario()?.mfaHabilitado && !desactivandoMfa()) {
-                    <div class="mfa-activo-panel">
-                        <p class="mfa-estado-texto">
-                            Tu cuenta está protegida con verificación en dos pasos (TOTP). Se te solicitará el código temporal de tu aplicación autenticadora en cada inicio de sesión.
-                        </p>
-                        @if (usuario()?.mfaConfiguradoEn) {
-                            <small class="mfa-fecha">Activado el: {{ usuario()?.mfaConfiguradoEn | date:'medium' }}</small>
+                <div class="campo">
+                    <label for="empCategoria">Categoría del negocio <span class="requerido">*</span></label>
+                    <select id="empCategoria" formControlName="id_categoria_emprendimiento">
+                        <option [ngValue]="null" disabled>-- Selecciona una categoría --</option>
+                        @for (cat of categorias(); track cat.id) {
+                        <option [ngValue]="cat.id">{{ cat.nombre }}</option>
                         }
-                        <div class="mfa-acciones">
-                            <button
-                                type="button"
-                                class="btn-mfa-desactivar"
-                                (click)="abrirDesactivar()"
-                                [disabled]="cargandoMfa()"
-                            >
-                                Desactivar verificación en dos pasos
-                            </button>
-                        </div>
-                    </div>
-                }
+                    </select>
+                    @if (formEmprendimiento.controls.id_categoria_emprendimiento.invalid &&
+                    formEmprendimiento.controls.id_categoria_emprendimiento.touched) {
+                    <small class="error-campo">Seleccione la categoría de su emprendimiento.</small>
+                    }
+                </div>
 
-                <!-- Formulario de Desactivación -->
-                @if (desactivandoMfa()) {
-                    <div class="mfa-desactivar-panel">
-                        <h3>Confirmar desactivación de verificación en dos pasos</h3>
-                        <p class="mfa-aviso-desactivar">
-                            Por motivos de seguridad, para desactivar el segundo factor debes confirmar tu contraseña actual y un código generado por tu app (o tu código de recuperación).
-                        </p>
+                <div class="campo">
+                    <label for="empDescripcion">Descripción del negocio <span class="requerido">*</span></label>
+                    <textarea id="empDescripcion" formControlName="descripcion" rows="4"
+                        placeholder="Describe brevemente tus productos, servicios o historia comercial..."></textarea>
+                    @if (formEmprendimiento.controls.descripcion.invalid &&
+                    formEmprendimiento.controls.descripcion.touched) {
+                    <small class="error-campo">La descripción es obligatoria y debe tener al menos 3 caracteres.</small>
+                    }
+                </div>
 
-                        <form [formGroup]="formDesactivar" (ngSubmit)="confirmarDesactivacion()">
-                            <div class="campo">
-                                <label for="passwordDesactivar">Contraseña actual</label>
-                                <input
-                                    id="passwordDesactivar"
-                                    type="password"
-                                    formControlName="password"
-                                    autocomplete="current-password"
-                                    placeholder="••••••••"
-                                />
-                            </div>
-
-                            <div class="campo">
-                                <label for="codigoDesactivar">Código de 6 dígitos o código de recuperación</label>
-                                <input
-                                    id="codigoDesactivar"
-                                    type="text"
-                                    formControlName="codigo"
-                                    placeholder="Ej. 123456 o XXXX-XXXX-XXXX-XXXX"
-                                    autocomplete="one-time-code"
-                                />
-                            </div>
-
-                            <div class="botones-fila">
-                                <button
-                                    type="submit"
-                                    class="btn-peligro"
-                                    [disabled]="cargandoMfa() || formDesactivar.invalid"
-                                >
-                                    {{ cargandoMfa() ? 'Desactivando...' : 'Confirmar desactivación' }}
-                                </button>
-                                <button
-                                    type="button"
-                                    class="btn-cancelar-mfa"
-                                    (click)="cancelarDesactivar()"
-                                    [disabled]="cargandoMfa()"
-                                >
-                                    Cancelar
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                }
-            </section>
-
-            <!-- Sección exclusiva según el rol -->
-            @if (usuario()?.rol === 'administrador') {
-                <!-- Exclusivo para administrador: Gestión y Moderación de la Plataforma -->
-                <section class="tarjeta admin-gestion-card">
-                    <div class="admin-gestion-header">
-                        <div class="admin-icono">🛡️</div>
-                        <div>
-                            <h2>Gestión y Moderación de la Plataforma</h2>
-                            <p class="subtitulo-seccion">
-                                Como administrador, tienes acceso a las herramientas de control y aseguramiento de calidad de Impulsa Ipiales.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="admin-funciones-grid">
-                        <div class="admin-funcion-item">
-                            <span class="funcion-icono">📋</span>
-                            <div>
-                                <strong>Revisión de Emprendimientos</strong>
-                                <p>Supervisa y aprueba nuevos perfiles comerciales antes de su publicación en el catálogo.</p>
-                            </div>
-                        </div>
-                        <div class="admin-funcion-item">
-                            <span class="funcion-icono">📦</span>
-                            <div>
-                                <strong>Moderación de Publicaciones</strong>
-                                <p>Revisa productos y servicios, oculta contenidos indebidos o restablece publicaciones aptas.</p>
-                            </div>
-                        </div>
-                        <div class="admin-funcion-item">
-                            <span class="funcion-icono">⚠️</span>
-                            <div>
-                                <strong>Atención de Reportes</strong>
-                                <p>Gestiona los reportes ciudadanos por infracción de normas o posible actividad ilícita.</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="admin-acciones">
-                        <a routerLink="/moderacion" class="btn-ir-moderacion">
-                            Ir a la Bandeja de Moderación
-                        </a>
-                    </div>
-                </section>
-            } @else if (usuario()?.rol === 'emprendedor') {
-                <!-- Exclusivo para emprendedor: Mi Emprendimiento (Preparado para HU-03) -->
-                <section class="tarjeta emprendimiento-placeholder">
-                    <div class="placeholder-icono">🏪</div>
-                    <h2>Mi Emprendimiento</h2>
-                    <p class="placeholder-texto">
-                        Aún no tienes un perfil comercial registrado. Esta sección estará disponible en la
-                        historia de usuario <strong>HU-03 — Registrar emprendimiento</strong>, donde podrás
-                        configurar el nombre de tu negocio, descripción, canales de contacto y comenzar a
-                        publicar tus productos y servicios.
+                <!-- Canales de contacto -->
+                <fieldset class="campo fieldset-contacto">
+                    <legend>Canales de contacto directo <span class="requerido">*</span></legend>
+                    <p class="aviso-contacto">
+                        Debes proporcionar <strong>al menos un medio de contacto directo</strong> (teléfono, WhatsApp o
+                        correo electrónico) para que tus clientes y el equipo de moderación puedan comunicarse.
                     </p>
-                    <div class="acciones-futuras">
-                        <button type="button" class="btn-secundario" disabled>
-                            + Registrar mi negocio (Próximamente en HU-03)
-                        </button>
+
+                    @if (formEmprendimiento.errors?.['contactoRequerido'] &&
+                    (formEmprendimiento.controls.telefono_contacto.touched ||
+                    formEmprendimiento.controls.whatsapp.touched ||
+                    formEmprendimiento.controls.correo_contacto.touched)) {
+                    <div class="alerta alerta-error" style="margin-bottom: 0.75rem;">
+                        Debe ingresar al menos un canal de contacto: Teléfono, WhatsApp o Correo electrónico.
                     </div>
-                </section>
-            }
-        }
-    } @else {
-        <div class="cargando">
-            <p>Cargando información del panel...</p>
+                    }
+
+                    <div class="grid-datos">
+                        <div class="campo">
+                            <label for="empTelefono">Teléfono de contacto <span
+                                    class="requerido-contacto">*</span></label>
+                            <input id="empTelefono" type="tel" formControlName="telefono_contacto"
+                                placeholder="Ej. +57 300 123 4567" />
+                            @if (formEmprendimiento.controls.telefono_contacto.invalid &&
+                            formEmprendimiento.controls.telefono_contacto.touched) {
+                            <small class="error-campo">Ingrese un número telefónico válido (entre 7 y 15
+                                dígitos).</small>
+                            }
+                        </div>
+                        <div class="campo">
+                            <label for="empCorreo">Correo de contacto <span class="requerido-contacto">*</span></label>
+                            <input id="empCorreo" type="email" formControlName="correo_contacto"
+                                placeholder="contacto@minegocio.com" />
+                            @if (formEmprendimiento.controls.correo_contacto.invalid &&
+                            formEmprendimiento.controls.correo_contacto.touched) {
+                            <small class="error-campo">Ingrese un correo electrónico válido.</small>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="campo" style="margin-top: 0.5rem;">
+                        <label for="empWhatsapp">WhatsApp <span class="requerido-contacto">*</span></label>
+                        <input id="empWhatsapp" type="tel" formControlName="whatsapp"
+                            placeholder="Ej. +57 300 123 4567" />
+                        @if (formEmprendimiento.controls.whatsapp.invalid &&
+                        formEmprendimiento.controls.whatsapp.touched) {
+                        <small class="error-campo">Ingrese un número de WhatsApp válido (entre 7 y 15 dígitos).</small>
+                        }
+                    </div>
+                </fieldset>
+
+                <!-- Redes sociales y enlaces -->
+                <fieldset class="campo fieldset-contacto" style="margin-top: 1rem;">
+                    <legend>Redes sociales y enlaces web (opcionales)</legend>
+
+                    <div class="campo">
+                        <label for="empInstagram">Instagram (URL)</label>
+                        <input id="empInstagram" type="url" formControlName="instagram_url"
+                            placeholder="https://www.instagram.com/minegocio" />
+                        @if (formEmprendimiento.controls.instagram_url.invalid &&
+                        formEmprendimiento.controls.instagram_url.touched) {
+                        <small class="error-campo">El enlace debe iniciar con http:// o https://</small>
+                        }
+                    </div>
+                    <div class="campo">
+                        <label for="empFacebook">Facebook (URL)</label>
+                        <input id="empFacebook" type="url" formControlName="facebook_url"
+                            placeholder="https://www.facebook.com/minegocio" />
+                        @if (formEmprendimiento.controls.facebook_url.invalid &&
+                        formEmprendimiento.controls.facebook_url.touched) {
+                        <small class="error-campo">El enlace debe iniciar con http:// o https://</small>
+                        }
+                    </div>
+                    <div class="campo">
+                        <label for="empSitio">Sitio web (URL)</label>
+                        <input id="empSitio" type="url" formControlName="sitio_web_url"
+                            placeholder="https://www.minegocio.com" />
+                        @if (formEmprendimiento.controls.sitio_web_url.invalid &&
+                        formEmprendimiento.controls.sitio_web_url.touched) {
+                        <small class="error-campo">El enlace debe iniciar con http:// o https://</small>
+                        }
+                    </div>
+                </fieldset>
+
+                <div class="botones-fila" style="margin-top:1.25rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
+                    <button type="submit" class="btn-mfa-activar" [disabled]="guardandoEmprendimiento()">
+                        {{ guardandoEmprendimiento() ? (modoEdicion() ? 'Guardando cambios...' : 'Registrando...') :
+                        (modoEdicion() ? 'Guardar cambios' : 'Registrar mi emprendimiento') }}
+                    </button>
+                    @if (modoEdicion()) {
+                    <button type="button" class="btn-cancelar-mfa" (click)="cancelarEdicion()"
+                        [disabled]="guardandoEmprendimiento()">
+                        Cancelar edición
+                    </button>
+                    }
+                </div>
+            </form>
         </div>
+        }
+    </section>
+    }
+    }
+    } @else {
+    <div class="cargando">
+        <p>Cargando información del panel...</p>
+    </div>
     }
 </main>

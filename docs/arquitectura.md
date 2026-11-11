@@ -241,6 +241,9 @@ Todos los endpoints responden en formato JSON y siguen códigos semánticos est�
 | **Moderación** | `GET`   | `/api/v1/moderacion/historial`           | Exclusivo `administrador`                   | HU-16         | Historial de auditoría de las acciones registradas en `acciones_moderacion` (`200`, `401`, `403`).                                |
 | **Moderación** | `POST`  | `/api/v1/moderacion/acciones`            | Exclusivo `administrador`                   | HU-16 / CP-15 | Aplica decisión transaccional (`aprobar`, `rechazar`, `ocultar`, `restablecer`, `retirar`) y audita (`201`, `400`, `401`, `403`). |
 | **Moderación** | `PATCH` | `/api/v1/moderacion/reportes/:id/estado` | Exclusivo `administrador`                   | HU-16         | Modifica estado de un reporte a `en_revision`, `resuelto` o `descartado` con notas (`200`, `400`, `401`, `403`, `404`).           |
+| **Emprendimientos** | `POST`  | `/api/v1/emprendimientos`                | Autenticado (`Bearer`)                      | HU-03         | Registra el perfil comercial del emprendedor asociado a su cuenta con estado `pendiente_revision` (`201`, `400`, `409`).             |
+| **Emprendimientos** | `GET`   | `/api/v1/emprendimientos/mi-perfil`      | Autenticado (`Bearer`)                      | HU-03 / HU-04 | Consulta el perfil comercial del emprendedor en sesión cruzado con su categoría (`200`, `404`).                                     |
+| **Emprendimientos** | `PUT`   | `/api/v1/emprendimientos/mi-perfil`      | Autenticado (`Bearer`)                      | HU-04 / CP-20 | Actualiza el perfil comercial propio y fuerza el estado a `pendiente_revision` para re-moderación (`200`, `400`, `404`).          |
 
 ---
 
@@ -355,11 +358,12 @@ A la fecha, las siguientes capacidades se encuentran completamente implementadas
 | **HU-13 (TOTP / 2FA)**       | Cifrado simétrico `AES-256-GCM`, TOTP RFC 6238, Base32 RFC 4648, prevención de ataques de reproducción, código de recuperación de emergencia, activación guiada en panel y segundo factor en login.                                                                     | **Completado y Verificado** (CP-10, CP-11)        |
 | **HU-14 (Políticas)**        | Semilla SQL de política 1.0, endpoints de consulta y aceptación idempotente, servicio Angular `PoliticasService` y control de acceso que bloquea la gestión del emprendedor hasta aceptar los términos.                                                                 | **Completado y Verificado** (CP-12)               |
 | **HU-16 (Moderación)**       | Módulo completo de moderación backend protegido con `authenticate` y `authorizeRole('administrador')`, transacciones atómicas con registro en `acciones_moderacion`, resolución de reportes, `adminGuard` y bandeja administrativa standalone en Angular `/moderacion`. | **Completado y Verificado** (CP-14, CP-15)        |
+| **HU-03 (Registro Emprendimiento)** | Módulo `emprendimientos` backend con `authenticate`, creación asociada a `req.user.id`, captura de canales de contacto (HU-11), estado forzado `pendiente_revision`, formulario reactivo e integración en `/panel`. | **Completado y Verificado** (CP-19) |
+| **HU-04 (Edición Emprendimiento)**  | Endpoint `PUT /api/v1/emprendimientos/mi-perfil` protegido con `authenticate`, modificación exclusiva del titular (`req.user.id`), forzado de estado `pendiente_revision` para re-moderación, modo edición y formulario reactivo en `/panel`. | **Completado y Verificado** (CP-07, CP-20, CP-21) |
 | **Vista `/panel`**           | Componente adaptativo que muestra gestión comercial y políticas para el emprendedor, y supervisión con enlace directo a moderación sin políticas para el administrador.                                                                                                 | **Completado y Verificado**                       |
 
 ### Próximos incrementos planificados:
 
-- **HU-03 / HU-04:** Registro y edición del perfil comercial del emprendimiento (`server/src/modules/emprendimientos/` y `client/src/app/features/emprendimientos/`).
 - **HU-05 / HU-06 / HU-07:** Creación, edición y retiro de productos o servicios del catálogo (`publicaciones/`).
 - **HU-08 / HU-09 / HU-12:** Vitrina pública de emprendimientos/publicaciones, buscador por texto, filtros por categoría y vista de detalle en `features/catalog/` (reemplazando la vista inicial de prueba `categorias-page` y reutilizando `categorias-api.service.ts`).
 - **HU-15:** Formulario público para que visitantes reporten perfiles o publicaciones sospechosas (`reportes/`).

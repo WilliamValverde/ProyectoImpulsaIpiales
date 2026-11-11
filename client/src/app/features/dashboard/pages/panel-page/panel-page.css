@@ -416,6 +416,60 @@ button:disabled {
 .btn-secundario { padding: 0.65rem 1.25rem; border: 1px solid #d1d5db; border-radius: 6px; background: #f3f4f6; color: #9ca3af; font-weight: 600; cursor: not-allowed; }
 .cargando { text-align: center; color: #6b7280; padding: 2rem; }
 
+/* ─── HU-03 & HU-04: Emprendimiento ──────────────────────────────────────── */
+.emprendimiento-card { background: #fff; }
+.emprendimiento-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+    flex-wrap: wrap;
+}
+.emprendimiento-header-titulo {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.emprendimiento-header-titulo h2,
+.emprendimiento-header h2 { margin: 0; }
+.btn-editar-perfil {
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 0.5rem 1rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+.btn-editar-perfil:hover { background: #1d4ed8; }
+.dato-ancho { grid-column: 1 / -1; }
+.campo { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1rem; }
+.campo label { font-size: 0.875rem; font-weight: 600; color: #374151; }
+.campo input, .campo select, .campo textarea {
+    padding: 0.6rem 0.85rem;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    color: #111827;
+    background: #f9fafb;
+    transition: border-color 0.15s ease;
+}
+.campo input:focus, .campo select:focus, .campo textarea:focus {
+    outline: none;
+    border-color: #2563eb;
+    background: #fff;
+}
+.campo textarea { resize: vertical; min-height: 90px; }
+.error-campo { color: #dc2626; font-size: 0.8rem; }
+.requerido { color: #dc2626; font-weight: bold; }
+.requerido-contacto { color: #d97706; font-weight: bold; }
+.fieldset-contacto { border: 1px solid #e0e0e0; border-radius: 8px; padding: 1rem; }
+.fieldset-contacto legend { font-weight: 600; padding: 0 0.5rem; }
+.aviso-contacto { font-size: 0.85rem; color: #4b5563; margin: 0.25rem 0 0.75rem; line-height: 1.4; }
+
 @media (max-width: 600px) {
     .panel { margin: 0; padding: 1rem; }
     .panel-header { flex-direction: column; align-items: flex-start; }
