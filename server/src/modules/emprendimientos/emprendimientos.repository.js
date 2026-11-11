@@ -83,10 +83,10 @@ async function crear(idUsuario, datos) {
         }
     }
 
-    const whatsapp       = redes.whatsapp       ?? null;
-    const instagram_url  = redes.instagram_url  ?? null;
-    const facebook_url   = redes.facebook_url   ?? null;
-    const sitio_web_url  = redes.sitio_web_url  ?? null;
+    const whatsapp       = redes.whatsapp       ?? datos.whatsapp       ?? null;
+    const instagram_url  = redes.instagram_url  ?? datos.instagram_url  ?? null;
+    const facebook_url   = redes.facebook_url   ?? datos.facebook_url   ?? null;
+    const sitio_web_url  = redes.sitio_web_url  ?? datos.sitio_web_url  ?? null;
 
     const [result] = await pool.execute(
         `INSERT INTO emprendimientos

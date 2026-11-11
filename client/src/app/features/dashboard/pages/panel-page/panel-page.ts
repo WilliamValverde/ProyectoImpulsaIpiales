@@ -1,6 +1,12 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+    AbstractControl,
+    FormBuilder,
+    ReactiveFormsModule,
+    ValidationErrors,
+    Validators,
+} from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 
@@ -14,6 +20,43 @@ import { EmprendimientosService } from '../../../emprendimientos/data-access/emp
 import { CategoriasApiService } from '../../../catalog/data-access/categorias-api.service';
 import { Emprendimiento } from '../../../emprendimientos/models/emprendimiento.model';
 import { Categoria } from '../../../catalog/models/categoria.model';
+
+function noSoloEspaciosValidator(control: AbstractControl): ValidationErrors | null {
+    if (!control.value) return null;
+    return typeof control.value === 'string' && control.value.trim().length === 0
+        ? { soloEspacios: true }
+        : null;
+}
+
+function telefonoFormatoValidator(control: AbstractControl): ValidationErrors | null {
+    if (!control.value) return null;
+    const val = typeof control.value === 'string' ? control.value.trim() : '';
+    if (!val) return null;
+    const digitos = val.replace(/\D/g, '');
+    const regexFormato = /^\+?[\d\s\-()]{7,20}$/;
+    if (!regexFormato.test(val) || digitos.length < 7 || digitos.length > 15) {
+        return { telefonoInvalido: true };
+    }
+    return null;
+}
+
+function urlHttpValidator(control: AbstractControl): ValidationErrors | null {
+    if (!control.value) return null;
+    const val = typeof control.value === 'string' ? control.value.trim() : '';
+    if (!val) return null;
+    return /^https?:\/\/.+/i.test(val) ? null : { urlInvalida: true };
+}
+
+function alMenosUnContactoValidator(group: AbstractControl): ValidationErrors | null {
+    const tel = group.get('telefono_contacto')?.value?.trim();
+    const ws = group.get('whatsapp')?.value?.trim();
+    const correo = group.get('correo_contacto')?.value?.trim();
+
+    if (!tel && !ws && !correo) {
+        return { contactoRequerido: true };
+    }
+    return null;
+}
 
 @Component({
     selector: 'app-panel-page',
@@ -67,18 +110,54 @@ export class PanelPageComponent implements OnInit {
         codigo: ['', [Validators.required]],
     });
 
-    // Formulario de registro de emprendimiento (HU-03)
-    readonly formEmprendimiento = this.fb.nonNullable.group({
-        nombre:                        ['', [Validators.required, Validators.maxLength(150)]],
-        descripcion:                   [''],
-        id_categoria_emprendimiento:   [null as number | null],
-        telefono_contacto:             [''],
-        correo_contacto:               ['', [Validators.email]],
-        whatsapp:                      [''],
-        instagram_url:                 [''],
-        facebook_url:                  [''],
-        sitio_web_url:                 [''],
-    });
+    // Formulario de registro de emprendimiento (HU-03 / HU-11)
+    readonly formEmprendimiento = this.fb.group({
+        nombre: [
+            '',
+            [
+                Validators.required,
+                Validators.minLength(3),
+                Validators.maxLength(150),
+                noSoloEspaciosValidator,
+            ],
+        ],
+        descripcion: [
+            '',
+            [
+                Validators.required,
+                Validators.minLength(3),
+                noSoloEspaciosValidator,
+            ],
+        ],
+        id_categoria_emprendimiento: [
+            null as number | null,
+            [Validators.required],
+        ],
+        telefono_contacto: [
+            '',
+            [telefonoFormatoValidator],
+        ],
+        correo_contacto: [
+            '',
+            [Validators.email],
+        ],
+        whatsapp: [
+            '',
+            [telefonoFormatoValidator],
+        ],
+        instagram_url: [
+            '',
+            [urlHttpValidator],
+        ],
+        facebook_url: [
+            '',
+            [urlHttpValidator],
+        ],
+        sitio_web_url: [
+            '',
+            [urlHttpValidator],
+        ],
+    }, { validators: [alMenosUnContactoValidator] });
 
     ngOnInit(): void {
         if (this.usuario()?.rol === 'administrador') {
@@ -163,16 +242,16 @@ export class PanelPageComponent implements OnInit {
         const v = this.formEmprendimiento.getRawValue();
 
         this.emprendimientosService.registrar({
-            nombre:                      v.nombre.trim(),
-            descripcion:                 v.descripcion.trim() || undefined,
-            id_categoria_emprendimiento: v.id_categoria_emprendimiento ?? null,
-            telefono_contacto:           v.telefono_contacto.trim() || undefined,
-            correo_contacto:             v.correo_contacto.trim() || undefined,
+            nombre:                      v.nombre?.trim() ?? '',
+            descripcion:                 v.descripcion?.trim() || undefined,
+            id_categoria_emprendimiento: v.id_categoria_emprendimiento ? Number(v.id_categoria_emprendimiento) : null,
+            telefono_contacto:           v.telefono_contacto?.trim() || undefined,
+            correo_contacto:             v.correo_contacto?.trim() || undefined,
             enlaces_redes: {
-                whatsapp:      v.whatsapp.trim()      || undefined,
-                instagram_url: v.instagram_url.trim() || undefined,
-                facebook_url:  v.facebook_url.trim()  || undefined,
-                sitio_web_url: v.sitio_web_url.trim() || undefined,
+                whatsapp:      v.whatsapp?.trim()      || undefined,
+                instagram_url: v.instagram_url?.trim() || undefined,
+                facebook_url:  v.facebook_url?.trim()  || undefined,
+                sitio_web_url: v.sitio_web_url?.trim() || undefined,
             },
         }).subscribe({
             next: (res) => {

@@ -479,6 +479,34 @@ button:disabled {
     font-size: 0.8rem;
 }
 
+.requerido {
+    color: #dc2626;
+    font-weight: bold;
+}
+
+.requerido-contacto {
+    color: #d97706;
+    font-weight: bold;
+}
+
+.fieldset-contacto {
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+.fieldset-contacto legend {
+    font-weight: 600;
+    padding: 0 0.5rem;
+}
+
+.aviso-contacto {
+    font-size: 0.85rem;
+    color: #4b5563;
+    margin: 0.25rem 0 0.75rem;
+    line-height: 1.4;
+}
+
 @media (max-width: 600px) {
     .panel { margin: 0; padding: 1rem; }
     .panel-header { flex-direction: column; align-items: flex-start; }
