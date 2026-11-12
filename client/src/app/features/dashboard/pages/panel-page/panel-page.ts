@@ -1,6 +1,12 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+    AbstractControl,
+    FormBuilder,
+    ReactiveFormsModule,
+    ValidationErrors,
+    Validators,
+} from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 
@@ -10,6 +16,47 @@ import {
     PoliticaPublicacion,
     PoliticasService,
 } from '../../data-access/politicas.service';
+import { EmprendimientosService } from '../../../emprendimientos/data-access/emprendimientos.service';
+import { CategoriasApiService } from '../../../catalog/data-access/categorias-api.service';
+import { Emprendimiento } from '../../../emprendimientos/models/emprendimiento.model';
+import { Categoria } from '../../../catalog/models/categoria.model';
+
+function noSoloEspaciosValidator(control: AbstractControl): ValidationErrors | null {
+    if (!control.value) return null;
+    return typeof control.value === 'string' && control.value.trim().length === 0
+        ? { soloEspacios: true }
+        : null;
+}
+
+function telefonoFormatoValidator(control: AbstractControl): ValidationErrors | null {
+    if (!control.value) return null;
+    const val = typeof control.value === 'string' ? control.value.trim() : '';
+    if (!val) return null;
+    const digitos = val.replace(/\D/g, '');
+    const regexFormato = /^\+?[\d\s\-()]{7,20}$/;
+    if (!regexFormato.test(val) || digitos.length < 7 || digitos.length > 15) {
+        return { telefonoInvalido: true };
+    }
+    return null;
+}
+
+function urlHttpValidator(control: AbstractControl): ValidationErrors | null {
+    if (!control.value) return null;
+    const val = typeof control.value === 'string' ? control.value.trim() : '';
+    if (!val) return null;
+    return /^https?:\/\/.+/i.test(val) ? null : { urlInvalida: true };
+}
+
+function alMenosUnContactoValidator(group: AbstractControl): ValidationErrors | null {
+    const tel = group.get('telefono_contacto')?.value?.trim();
+    const ws = group.get('whatsapp')?.value?.trim();
+    const correo = group.get('correo_contacto')?.value?.trim();
+
+    if (!tel && !ws && !correo) {
+        return { contactoRequerido: true };
+    }
+    return null;
+}
 
 @Component({
     selector: 'app-panel-page',
@@ -21,6 +68,8 @@ import {
 export class PanelPageComponent implements OnInit {
     private readonly fb = inject(FormBuilder);
     private readonly politicasService = inject(PoliticasService);
+    private readonly emprendimientosService = inject(EmprendimientosService);
+    private readonly categoriasApiService = inject(CategoriasApiService);
     readonly authService = inject(AuthService);
 
     readonly cerrandoSesion = signal(false);
@@ -43,6 +92,15 @@ export class PanelPageComponent implements OnInit {
     readonly errorMfa = signal<string | null>(null);
     readonly codigoCopiado = signal(false);
 
+    // Estados para HU-03 — Registrar emprendimiento
+    readonly cargandoEmprendimiento = signal(false);
+    readonly emprendimiento = signal<Emprendimiento | null>(null);
+    readonly mostrarFormEmprendimiento = signal(false);
+    readonly guardandoEmprendimiento = signal(false);
+    readonly errorEmprendimiento = signal<string | null>(null);
+    readonly mensajeExitoEmprendimiento = signal<string | null>(null);
+    readonly categorias = signal<Categoria[]>([]);
+
     readonly formActivar = this.fb.nonNullable.group({
         codigo: ['', [Validators.required]],
     });
@@ -51,6 +109,55 @@ export class PanelPageComponent implements OnInit {
         password: ['', [Validators.required]],
         codigo: ['', [Validators.required]],
     });
+
+    // Formulario de registro de emprendimiento (HU-03 / HU-11)
+    readonly formEmprendimiento = this.fb.group({
+        nombre: [
+            '',
+            [
+                Validators.required,
+                Validators.minLength(3),
+                Validators.maxLength(150),
+                noSoloEspaciosValidator,
+            ],
+        ],
+        descripcion: [
+            '',
+            [
+                Validators.required,
+                Validators.minLength(3),
+                noSoloEspaciosValidator,
+            ],
+        ],
+        id_categoria_emprendimiento: [
+            null as number | null,
+            [Validators.required],
+        ],
+        telefono_contacto: [
+            '',
+            [telefonoFormatoValidator],
+        ],
+        correo_contacto: [
+            '',
+            [Validators.email],
+        ],
+        whatsapp: [
+            '',
+            [telefonoFormatoValidator],
+        ],
+        instagram_url: [
+            '',
+            [urlHttpValidator],
+        ],
+        facebook_url: [
+            '',
+            [urlHttpValidator],
+        ],
+        sitio_web_url: [
+            '',
+            [urlHttpValidator],
+        ],
+    }, { validators: [alMenosUnContactoValidator] });
 
     ngOnInit(): void {
         if (this.usuario()?.rol === 'administrador') {
@@ -67,6 +174,9 @@ export class PanelPageComponent implements OnInit {
                     this.cargandoPolitica.set(false);
                 } else if (!this.politicaAceptada()) {
                     this.verificarEstadoPolitica();
+                } else {
+                    // Política ya aceptada (emprendedor): cargar emprendimiento directamente
+                    this.cargarEmprendimiento();
                 }
             },
             error: (err) => {
@@ -76,6 +186,109 @@ export class PanelPageComponent implements OnInit {
             },
         });
     }
+
+    // ─── HU-03: Métodos de gestión del emprendimiento ───────────────────────────
+
+    /**
+     * Consulta el perfil del emprendimiento una vez que el usuario ya aceptó
+     * las políticas. Se llama desde la plantilla cuando politicaAceptada() es true.
+     */
+    cargarEmprendimiento(): void {
+        if (this.usuario()?.rol !== 'emprendedor') return;
+        if (this.cargandoEmprendimiento()) return;
+
+        this.cargandoEmprendimiento.set(true);
+        this.errorEmprendimiento.set(null);
+
+        this.emprendimientosService.obtenerMiPerfil().subscribe({
+            next: (res) => {
+                this.cargandoEmprendimiento.set(false);
+                this.emprendimiento.set(res.data);
+                this.mostrarFormEmprendimiento.set(false);
+            },
+            error: (err: HttpErrorResponse) => {
+                this.cargandoEmprendimiento.set(false);
+                if (err.status === 404) {
+                    // Sin emprendimiento → mostrar formulario de registro
+                    this.emprendimiento.set(null);
+                    this.mostrarFormEmprendimiento.set(true);
+                    this.cargarCategorias();
+                } else {
+                    this.errorEmprendimiento.set(
+                        err.error?.message ?? 'No fue posible cargar la información de tu emprendimiento.'
+                    );
+                }
+            },
+        });
+    }
+
+    private cargarCategorias(): void {
+        this.categoriasApiService.listarCategoriasEmprendimientos().subscribe({
+            next: (cats) => this.categorias.set(cats),
+            error: () => this.categorias.set([]),
+        });
+    }
+
+    guardarEmprendimiento(): void {
+        if (this.formEmprendimiento.invalid) {
+            this.formEmprendimiento.markAllAsTouched();
+            return;
+        }
+
+        this.guardandoEmprendimiento.set(true);
+        this.errorEmprendimiento.set(null);
+        this.mensajeExitoEmprendimiento.set(null);
+
+        const v = this.formEmprendimiento.getRawValue();
+
+        this.emprendimientosService.registrar({
+            nombre:                      v.nombre?.trim() ?? '',
+            descripcion:                 v.descripcion?.trim() || undefined,
+            id_categoria_emprendimiento: v.id_categoria_emprendimiento ? Number(v.id_categoria_emprendimiento) : null,
+            telefono_contacto:           v.telefono_contacto?.trim() || undefined,
+            correo_contacto:             v.correo_contacto?.trim() || undefined,
+            enlaces_redes: {
+                whatsapp:      v.whatsapp?.trim()      || undefined,
+                instagram_url: v.instagram_url?.trim() || undefined,
+                facebook_url:  v.facebook_url?.trim()  || undefined,
+                sitio_web_url: v.sitio_web_url?.trim() || undefined,
+            },
+        }).subscribe({
+            next: (res) => {
+                this.guardandoEmprendimiento.set(false);
+                this.mensajeExitoEmprendimiento.set(res.message);
+                this.mostrarFormEmprendimiento.set(false);
+                this.formEmprendimiento.reset();
+                // Recarga la vista para mostrar la tarjeta del negocio creado
+                this.cargarEmprendimiento();
+            },
+            error: (err: HttpErrorResponse) => {
+                this.guardandoEmprendimiento.set(false);
+                this.errorEmprendimiento.set(
+                    err.error?.message ?? 'No fue posible registrar el emprendimiento. Intente de nuevo.'
+                );
+            },
+        });
+    }
+
+    cancelarFormEmprendimiento(): void {
+        this.mostrarFormEmprendimiento.set(false);
+        this.formEmprendimiento.reset();
+        this.errorEmprendimiento.set(null);
+    }
+
+    etiquetaEstado(estado: string): string {
+        const etiquetas: Record<string, string> = {
+            pendiente_revision: 'En revisión',
+            publicado:          'Publicado',
+            rechazado:          'Rechazado',
+            oculto:             'Oculto',
+            borrador:           'Borrador',
+        };
+        return etiquetas[estado] ?? estado;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
 
     verificarEstadoPolitica(): void {
         // HU-14 aplica exclusivamente a emprendedores que gestionan contenido
@@ -93,6 +306,8 @@ export class PanelPageComponent implements OnInit {
                 if (res.data.aceptada) {
                     this.politicaAceptada.set(true);
                     this.cargandoPolitica.set(false);
+                    // HU-03: política ya aceptada → cargar datos del emprendimiento
+                    this.cargarEmprendimiento();
                     return;
                 }
 
@@ -134,6 +349,8 @@ export class PanelPageComponent implements OnInit {
             next: () => {
                 this.aceptandoPolitica.set(false);
                 this.politicaAceptada.set(true);
+                // HU-03: una vez aceptada la política, cargar el emprendimiento
+                this.cargarEmprendimiento();
             },
             error: (err: HttpErrorResponse) => {
                 this.aceptandoPolitica.set(false);
