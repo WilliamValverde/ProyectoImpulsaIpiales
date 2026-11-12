@@ -24,8 +24,11 @@ router.use(authenticate);
 router.get('/mi-perfil', controller.obtenerMiPerfil);
 
 // POST /api/v1/emprendimientos
-// Registra un nuevo emprendimiento para el usuario en sesión
+// Registra un nuevo emprendimiento para el usuario en sesión (HU-03)
 router.post('/', controller.crear);
 
-module.exports = router;
+// PUT /api/v1/emprendimientos/mi-perfil
+// Actualiza el emprendimiento del usuario en sesión (HU-04)
+router.put('/mi-perfil', controller.actualizar);
 
+module.exports = router;

@@ -66,10 +66,6 @@ async function obtenerPorUsuario(idUsuario) {
  * Solo persiste los campos permitidos en el MVP (HU-03).
  * El estado se fuerza siempre a 'pendiente_revision'.
  *
- * Los campos de redes sociales individuales se aceptan dentro de
- * enlaces_redes (objeto o string JSON) para mantener la interfaz
- * del formulario desacoplada de los nombres de columna internos.
- *
  * @param {number|string} idUsuario
  * @param {{
  *   nombre: string,
@@ -134,8 +130,83 @@ async function crear(idUsuario, datos) {
     return result.insertId;
 }
 
+/**
+ * Actualiza el emprendimiento perteneciente al usuario autenticado (HU-04).
+ * Regla de negocio: fuerza el estado a 'pendiente_revision' para moderación.
+ *
+ * @param {number|string} idUsuario
+ * @param {{
+ *   nombre: string,
+ *   descripcion?: string,
+ *   id_categoria_emprendimiento?: number,
+ *   telefono_contacto?: string,
+ *   correo_contacto?: string,
+ *   enlaces_redes?: object|string
+ * }} datos
+ * @returns {Promise<number>} cantidad de filas modificadas
+ */
+async function actualizarPorUsuario(idUsuario, datos) {
+    const {
+        nombre,
+        descripcion = null,
+        id_categoria_emprendimiento = null,
+        telefono_contacto = null,
+        correo_contacto = null,
+        enlaces_redes = null,
+    } = datos;
+
+    let redes = {};
+    if (enlaces_redes) {
+        if (typeof enlaces_redes === 'string') {
+            try {
+                redes = JSON.parse(enlaces_redes);
+            } catch {
+                redes = {};
+            }
+        } else if (typeof enlaces_redes === 'object') {
+            redes = enlaces_redes;
+        }
+    }
+
+    const whatsapp       = redes.whatsapp       ?? datos.whatsapp       ?? null;
+    const instagram_url  = redes.instagram_url  ?? datos.instagram_url  ?? null;
+    const facebook_url   = redes.facebook_url   ?? datos.facebook_url   ?? null;
+    const sitio_web_url  = redes.sitio_web_url  ?? datos.sitio_web_url  ?? null;
+
+    const [result] = await pool.execute(
+        `UPDATE emprendimientos
+         SET
+             nombre = ?,
+             descripcion = ?,
+             id_categoria_emprendimiento = ?,
+             telefono = ?,
+             correo_contacto = ?,
+             whatsapp = ?,
+             instagram_url = ?,
+             facebook_url = ?,
+             sitio_web_url = ?,
+             estado = 'pendiente_revision'
+         WHERE id_usuario = ?`,
+        [
+            nombre,
+            descripcion,
+            id_categoria_emprendimiento,
+            telefono_contacto,
+            correo_contacto,
+            whatsapp,
+            instagram_url,
+            facebook_url,
+            sitio_web_url,
+            idUsuario,
+        ]
+    );
+
+    return result.affectedRows;
+}
+
 module.exports = {
     obtenerEmprendimientosPublicados,
     obtenerPorUsuario,
     crear,
+    actualizarPorUsuario,
 };

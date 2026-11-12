@@ -18,7 +18,10 @@ import {
 } from '../../data-access/politicas.service';
 import { EmprendimientosService } from '../../../emprendimientos/data-access/emprendimientos.service';
 import { CategoriasApiService } from '../../../catalog/data-access/categorias-api.service';
-import { Emprendimiento } from '../../../emprendimientos/models/emprendimiento.model';
+import {
+    Emprendimiento,
+    RegistrarEmprendimientoDto,
+} from '../../../emprendimientos/models/emprendimiento.model';
 import { Categoria } from '../../../catalog/models/categoria.model';
 
 function noSoloEspaciosValidator(control: AbstractControl): ValidationErrors | null {
@@ -92,10 +95,11 @@ export class PanelPageComponent implements OnInit {
     readonly errorMfa = signal<string | null>(null);
     readonly codigoCopiado = signal(false);
 
-    // Estados para HU-03 — Registrar emprendimiento
+    // Estados para HU-03 (Registrar) y HU-04 (Editar) emprendimiento
     readonly cargandoEmprendimiento = signal(false);
     readonly emprendimiento = signal<Emprendimiento | null>(null);
     readonly mostrarFormEmprendimiento = signal(false);
+    readonly modoEdicion = signal(false);
     readonly guardandoEmprendimiento = signal(false);
     readonly errorEmprendimiento = signal<string | null>(null);
     readonly mensajeExitoEmprendimiento = signal<string | null>(null);
@@ -110,7 +114,7 @@ export class PanelPageComponent implements OnInit {
         codigo: ['', [Validators.required]],
     });
 
-    // Formulario de registro de emprendimiento (HU-03 / HU-11)
+    // Formulario de emprendimiento (HU-03 / HU-04 / HU-11)
     readonly formEmprendimiento = this.fb.group({
         nombre: [
             '',
@@ -187,12 +191,8 @@ export class PanelPageComponent implements OnInit {
         });
     }
 
-    // ─── HU-03: Métodos de gestión del emprendimiento ───────────────────────────
+    // ─── HU-03 / HU-04: Gestión de Emprendimiento ───────────────────────────────
 
-    /**
-     * Consulta el perfil del emprendimiento una vez que el usuario ya aceptó
-     * las políticas. Se llama desde la plantilla cuando politicaAceptada() es true.
-     */
     cargarEmprendimiento(): void {
         if (this.usuario()?.rol !== 'emprendedor') return;
         if (this.cargandoEmprendimiento()) return;
@@ -205,13 +205,15 @@ export class PanelPageComponent implements OnInit {
                 this.cargandoEmprendimiento.set(false);
                 this.emprendimiento.set(res.data);
                 this.mostrarFormEmprendimiento.set(false);
+                this.modoEdicion.set(false);
             },
             error: (err: HttpErrorResponse) => {
                 this.cargandoEmprendimiento.set(false);
                 if (err.status === 404) {
-                    // Sin emprendimiento → mostrar formulario de registro
+                    // Sin emprendimiento registrado → mostrar formulario de registro
                     this.emprendimiento.set(null);
                     this.mostrarFormEmprendimiento.set(true);
+                    this.modoEdicion.set(false);
                     this.cargarCategorias();
                 } else {
                     this.errorEmprendimiento.set(
@@ -229,6 +231,41 @@ export class PanelPageComponent implements OnInit {
         });
     }
 
+    iniciarEdicion(): void {
+        const emp = this.emprendimiento();
+        if (!emp) return;
+
+        this.cargarCategorias();
+        this.formEmprendimiento.patchValue({
+            nombre:                      emp.nombre,
+            descripcion:                 emp.descripcion ?? '',
+            id_categoria_emprendimiento: emp.id_categoria_emprendimiento,
+            telefono_contacto:           emp.telefono ?? '',
+            correo_contacto:             emp.correo_contacto ?? '',
+            whatsapp:                    emp.whatsapp ?? '',
+            instagram_url:               emp.instagram_url ?? '',
+            facebook_url:                emp.facebook_url ?? '',
+            sitio_web_url:               emp.sitio_web_url ?? '',
+        });
+        this.formEmprendimiento.markAsPristine();
+        this.formEmprendimiento.markAsUntouched();
+        this.errorEmprendimiento.set(null);
+        this.mensajeExitoEmprendimiento.set(null);
+        this.modoEdicion.set(true);
+    }
+
+    cancelarEdicion(): void {
+        this.modoEdicion.set(false);
+        this.formEmprendimiento.reset();
+        this.errorEmprendimiento.set(null);
+    }
+
+    cancelarFormEmprendimiento(): void {
+        this.mostrarFormEmprendimiento.set(false);
+        this.formEmprendimiento.reset();
+        this.errorEmprendimiento.set(null);
+    }
+
     guardarEmprendimiento(): void {
         if (this.formEmprendimiento.invalid) {
             this.formEmprendimiento.markAllAsTouched();
@@ -240,8 +277,7 @@ export class PanelPageComponent implements OnInit {
         this.mensajeExitoEmprendimiento.set(null);
 
         const v = this.formEmprendimiento.getRawValue();
-
-        this.emprendimientosService.registrar({
+        const payload: RegistrarEmprendimientoDto = {
             nombre:                      v.nombre?.trim() ?? '',
             descripcion:                 v.descripcion?.trim() || undefined,
             id_categoria_emprendimiento: v.id_categoria_emprendimiento ? Number(v.id_categoria_emprendimiento) : null,
@@ -253,28 +289,43 @@ export class PanelPageComponent implements OnInit {
                 facebook_url:  v.facebook_url?.trim()  || undefined,
                 sitio_web_url: v.sitio_web_url?.trim() || undefined,
             },
-        }).subscribe({
-            next: (res) => {
-                this.guardandoEmprendimiento.set(false);
-                this.mensajeExitoEmprendimiento.set(res.message);
-                this.mostrarFormEmprendimiento.set(false);
-                this.formEmprendimiento.reset();
-                // Recarga la vista para mostrar la tarjeta del negocio creado
-                this.cargarEmprendimiento();
-            },
-            error: (err: HttpErrorResponse) => {
-                this.guardandoEmprendimiento.set(false);
-                this.errorEmprendimiento.set(
-                    err.error?.message ?? 'No fue posible registrar el emprendimiento. Intente de nuevo.'
-                );
-            },
-        });
-    }
+        };
 
-    cancelarFormEmprendimiento(): void {
-        this.mostrarFormEmprendimiento.set(false);
-        this.formEmprendimiento.reset();
-        this.errorEmprendimiento.set(null);
+        if (this.modoEdicion()) {
+            this.emprendimientosService.actualizar(payload).subscribe({
+                next: (res) => {
+                    this.guardandoEmprendimiento.set(false);
+                    this.mensajeExitoEmprendimiento.set(res.message);
+                    this.modoEdicion.set(false);
+                    this.formEmprendimiento.reset();
+                    // Recarga la vista para mostrar los datos actualizados y el estado 'pendiente_revision'
+                    this.cargarEmprendimiento();
+                },
+                error: (err: HttpErrorResponse) => {
+                    this.guardandoEmprendimiento.set(false);
+                    this.errorEmprendimiento.set(
+                        err.error?.message ?? 'No fue posible actualizar el emprendimiento. Intente de nuevo.'
+                    );
+                },
+            });
+        } else {
+            this.emprendimientosService.registrar(payload).subscribe({
+                next: (res) => {
+                    this.guardandoEmprendimiento.set(false);
+                    this.mensajeExitoEmprendimiento.set(res.message);
+                    this.mostrarFormEmprendimiento.set(false);
+                    this.formEmprendimiento.reset();
+                    // Recarga la vista para mostrar la tarjeta del negocio creado
+                    this.cargarEmprendimiento();
+                },
+                error: (err: HttpErrorResponse) => {
+                    this.guardandoEmprendimiento.set(false);
+                    this.errorEmprendimiento.set(
+                        err.error?.message ?? 'No fue posible registrar el emprendimiento. Intente de nuevo.'
+                    );
+                },
+            });
+        }
     }
 
     etiquetaEstado(estado: string): string {
@@ -288,7 +339,7 @@ export class PanelPageComponent implements OnInit {
         return etiquetas[estado] ?? estado;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
+    // ─── HU-14: Políticas de Publicación ───────────────────────────────────────
 
     verificarEstadoPolitica(): void {
         // HU-14 aplica exclusivamente a emprendedores que gestionan contenido
@@ -306,7 +357,7 @@ export class PanelPageComponent implements OnInit {
                 if (res.data.aceptada) {
                     this.politicaAceptada.set(true);
                     this.cargandoPolitica.set(false);
-                    // HU-03: política ya aceptada → cargar datos del emprendimiento
+                    // Una vez verificado que aceptó la política, cargar el emprendimiento
                     this.cargarEmprendimiento();
                     return;
                 }
@@ -361,6 +412,8 @@ export class PanelPageComponent implements OnInit {
             },
         });
     }
+
+    // ─── Autenticación y MFA ───────────────────────────────────────────────────
 
     cerrarSesion(): void {
         this.cerrandoSesion.set(true);

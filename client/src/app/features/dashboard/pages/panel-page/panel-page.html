@@ -289,13 +289,8 @@
         </div>
     </section>
     } @else if (usuario()?.rol === 'emprendedor') {
-    <!-- HU-03: Mi Emprendimiento — registro y tarjeta de solo lectura -->
+    <!-- HU-03 & HU-04: Gestión de Mi Emprendimiento -->
     <section class="tarjeta emprendimiento-card">
-        <div class="emprendimiento-header">
-            <div class="placeholder-icono">🏪</div>
-            <h2>Mi Emprendimiento</h2>
-        </div>
-
         @if (mensajeExitoEmprendimiento()) {
         <div class="alerta alerta-exito" role="status">{{ mensajeExitoEmprendimiento() }}</div>
         }
@@ -310,10 +305,25 @@
         </div>
         }
 
-        <!-- El emprendimiento se carga automáticamente en ngOnInit una vez aceptadas las políticas -->
+        <!-- Tarjeta de solo lectura: el usuario ya tiene un emprendimiento y no está editando -->
+        @if (emprendimiento() && !modoEdicion() && !cargandoEmprendimiento()) {
+        <div class="emprendimiento-header">
+            <div class="emprendimiento-header-titulo">
+                <div class="placeholder-icono">🏪</div>
+                <h2>Mi Emprendimiento</h2>
+            </div>
+            <button type="button" class="btn-editar-perfil" (click)="iniciarEdicion()">
+                ✏️ Editar
+            </button>
+        </div>
 
-        <!-- Tarjeta de solo lectura: el usuario ya tiene un emprendimiento -->
-        @if (emprendimiento()) {
+        @if (emprendimiento()?.estado === 'pendiente_revision') {
+        <div class="alerta alerta-info" role="status" style="margin-bottom: 1.25rem;">
+            ℹ️ Tu emprendimiento se encuentra en revisión por el equipo de moderación antes de publicarse en el
+            catálogo.
+        </div>
+        }
+
         <div class="grid-datos">
             <div class="dato">
                 <span class="etiqueta">Nombre del negocio</span>
@@ -332,22 +342,10 @@
                 <span class="valor">{{ emprendimiento()?.nombre_categoria }}</span>
             </div>
             }
-            @if (emprendimiento()?.descripcion) {
-            <div class="dato dato-ancho">
-                <span class="etiqueta">Descripción</span>
-                <span class="valor">{{ emprendimiento()?.descripcion }}</span>
-            </div>
-            }
             @if (emprendimiento()?.telefono) {
             <div class="dato">
-                <span class="etiqueta">Teléfono</span>
+                <span class="etiqueta">Teléfono de contacto</span>
                 <span class="valor">{{ emprendimiento()?.telefono }}</span>
-            </div>
-            }
-            @if (emprendimiento()?.correo_contacto) {
-            <div class="dato">
-                <span class="etiqueta">Correo de contacto</span>
-                <span class="valor">{{ emprendimiento()?.correo_contacto }}</span>
             </div>
             }
             @if (emprendimiento()?.whatsapp) {
@@ -356,57 +354,58 @@
                 <span class="valor">{{ emprendimiento()?.whatsapp }}</span>
             </div>
             }
-            @if (emprendimiento()?.instagram_url) {
+            @if (emprendimiento()?.correo_contacto) {
             <div class="dato">
-                <span class="etiqueta">Instagram</span>
-                <a [href]="emprendimiento()?.instagram_url" target="_blank" rel="noopener noreferrer" class="valor">
-                    {{ emprendimiento()?.instagram_url }}
-                </a>
+                <span class="etiqueta">Correo de contacto</span>
+                <span class="valor">{{ emprendimiento()?.correo_contacto }}</span>
             </div>
             }
-            @if (emprendimiento()?.facebook_url) {
-            <div class="dato">
-                <span class="etiqueta">Facebook</span>
-                <a [href]="emprendimiento()?.facebook_url" target="_blank" rel="noopener noreferrer" class="valor">
-                    {{ emprendimiento()?.facebook_url }}
-                </a>
+            @if (emprendimiento()?.descripcion) {
+            <div class="dato dato-ancho">
+                <span class="etiqueta">Descripción</span>
+                <p class="valor" style="white-space: pre-line; margin: 0.25rem 0 0;">{{ emprendimiento()?.descripcion }}
+                </p>
             </div>
             }
-            @if (emprendimiento()?.sitio_web_url) {
-            <div class="dato">
-                <span class="etiqueta">Sitio web</span>
-                <a [href]="emprendimiento()?.sitio_web_url" target="_blank" rel="noopener noreferrer" class="valor">
-                    {{ emprendimiento()?.sitio_web_url }}
-                </a>
+            @if (emprendimiento()?.instagram_url || emprendimiento()?.facebook_url || emprendimiento()?.sitio_web_url) {
+            <div class="dato dato-ancho">
+                <span class="etiqueta">Enlaces y redes sociales</span>
+                <div style="display:flex; flex-wrap:wrap; gap:0.75rem; margin-top:0.25rem;">
+                    @if (emprendimiento()?.instagram_url) {
+                    <a [href]="emprendimiento()?.instagram_url" target="_blank" rel="noopener noreferrer">Instagram</a>
+                    }
+                    @if (emprendimiento()?.facebook_url) {
+                    <a [href]="emprendimiento()?.facebook_url" target="_blank" rel="noopener noreferrer">Facebook</a>
+                    }
+                    @if (emprendimiento()?.sitio_web_url) {
+                    <a [href]="emprendimiento()?.sitio_web_url" target="_blank" rel="noopener noreferrer">Sitio web</a>
+                    }
+                </div>
             </div>
             }
         </div>
-
-        @if (emprendimiento()?.estado === 'pendiente_revision') {
-        <p class="mfa-subtitulo" style="margin-top:1rem;">
-            Tu emprendimiento está siendo revisado por el equipo de Impulsa Ipiales.
-            Recibirás una notificación cuando sea aprobado y publicado en el catálogo.
-        </p>
-        }
         }
 
-        <!-- Formulario de registro de emprendimiento -->
-        @if (mostrarFormEmprendimiento()) {
-        <div class="mfa-pasos-panel">
-            <h3>Registra tu negocio</h3>
-            <p class="mfa-subtitulo">
-                Completa la información de tu emprendimiento. Una vez enviado, quedará
-                en <strong>revisión</strong> antes de publicarse en el catálogo.
-            </p>
+        <!-- Formulario de registro o edición -->
+        @if ((mostrarFormEmprendimiento() || modoEdicion()) && !cargandoEmprendimiento()) {
+        <div class="formulario-emprendimiento">
+            <div class="emprendimiento-header">
+                <div class="placeholder-icono">🏪</div>
+                <div>
+                    <h2>{{ modoEdicion() ? 'Editar Mi Emprendimiento' : 'Registrar Mi Emprendimiento' }}</h2>
+                    <p class="placeholder-texto" style="margin-top:0.25rem;">
+                        {{ modoEdicion() ? 'Modifica la información de tu negocio. Al guardar, el perfil volverá a revisión de moderación antes de reflejar cambios públicos.' : 'Completa la información esencial de tu negocio para iniciar el proceso de revisión y publicación.' }}
+                    </p>
+                </div>
+            </div>
 
-            <form [formGroup]="formEmprendimiento" (ngSubmit)="guardarEmprendimiento()">
-
-                <!-- Nombre (obligatorio) -->
+            <form [formGroup]="formEmprendimiento" (ngSubmit)="guardarEmprendimiento()" novalidate>
                 <div class="campo">
                     <label for="empNombre">Nombre del negocio <span class="requerido">*</span></label>
-                    <input id="empNombre" type="text" formControlName="nombre"
-                        placeholder="Ej. Tienda Artesanal La Cocha" maxlength="150" />
-                    @if (formEmprendimiento.controls.nombre.invalid && formEmprendimiento.controls.nombre.touched) {
+                    <input id="empNombre" type="text" formControlName="nombre" placeholder="Ej. Artesanías del Sur"
+                        maxlength="150" />
+                    @if (formEmprendimiento.controls.nombre.invalid &&
+                    formEmprendimiento.controls.nombre.touched) {
                     @if (formEmprendimiento.controls.nombre.errors?.['required'] ||
                     formEmprendimiento.controls.nombre.errors?.['soloEspacios']) {
                     <small class="error-campo">El nombre del negocio es obligatorio.</small>
@@ -418,26 +417,24 @@
                     }
                 </div>
 
-                <!-- Categoría -->
                 <div class="campo">
-                    <label for="empCategoria">Categoría <span class="requerido">*</span></label>
+                    <label for="empCategoria">Categoría del negocio <span class="requerido">*</span></label>
                     <select id="empCategoria" formControlName="id_categoria_emprendimiento">
-                        <option [ngValue]="null">— Selecciona una categoría activa —</option>
+                        <option [ngValue]="null" disabled>-- Selecciona una categoría --</option>
                         @for (cat of categorias(); track cat.id) {
                         <option [ngValue]="cat.id">{{ cat.nombre }}</option>
                         }
                     </select>
                     @if (formEmprendimiento.controls.id_categoria_emprendimiento.invalid &&
                     formEmprendimiento.controls.id_categoria_emprendimiento.touched) {
-                    <small class="error-campo">Debe seleccionar una categoría para el emprendimiento.</small>
+                    <small class="error-campo">Seleccione la categoría de su emprendimiento.</small>
                     }
                 </div>
 
-                <!-- Descripción -->
                 <div class="campo">
-                    <label for="empDescripcion">Descripción <span class="requerido">*</span></label>
+                    <label for="empDescripcion">Descripción del negocio <span class="requerido">*</span></label>
                     <textarea id="empDescripcion" formControlName="descripcion" rows="4"
-                        placeholder="Describe brevemente tu negocio, productos o servicios (mínimo 3 caracteres)..."></textarea>
+                        placeholder="Describe brevemente tus productos, servicios o historia comercial..."></textarea>
                     @if (formEmprendimiento.controls.descripcion.invalid &&
                     formEmprendimiento.controls.descripcion.touched) {
                     @if (formEmprendimiento.controls.descripcion.errors?.['required'] ||
@@ -449,13 +446,12 @@
                     }
                 </div>
 
-                <!-- Canales de contacto directo (HU-11) -->
+                <!-- Canales de contacto -->
                 <fieldset class="campo fieldset-contacto">
-                    <legend>Canales de contacto directo</legend>
+                    <legend>Canales de contacto directo <span class="requerido">*</span></legend>
                     <p class="aviso-contacto">
-                        Debe proporcionar al menos un medio de contacto directo (<strong
-                            class="requerido-contacto">*</strong> Teléfono, WhatsApp o Correo electrónico) para
-                        facilitar la comunicación con clientes.
+                        Debes proporcionar <strong>al menos un medio de contacto directo</strong> (teléfono, WhatsApp o
+                        correo electrónico) para que tus clientes y el equipo de moderación puedan comunicarse.
                     </p>
 
                     @if (formEmprendimiento.errors?.['contactoRequerido'] &&
@@ -463,11 +459,11 @@
                     formEmprendimiento.controls.whatsapp.touched ||
                     formEmprendimiento.controls.correo_contacto.touched)) {
                     <div class="alerta alerta-error" role="alert" style="margin-bottom: 0.75rem;">
-                        Debe ingresar al menos un canal de contacto directo (Teléfono, WhatsApp o Correo electrónico).
+                        Debe ingresar al menos un canal de contacto: Teléfono, WhatsApp o Correo electrónico.
                     </div>
                     }
 
-                    <div class="grid-datos" style="margin-bottom:0;">
+                    <div class="grid-datos">
                         <div class="campo">
                             <label for="empTelefono">Teléfono de contacto <span
                                     class="requerido-contacto">*</span></label>
@@ -502,8 +498,8 @@
                 </fieldset>
 
                 <!-- Redes sociales y enlaces -->
-                <fieldset class="campo" style="border:1px solid #e0e0e0;border-radius:8px;padding:1rem;">
-                    <legend style="font-weight:600;padding:0 0.5rem;">Redes sociales y enlaces web (opcionales)</legend>
+                <fieldset class="campo fieldset-contacto" style="margin-top: 1rem;">
+                    <legend>Redes sociales y enlaces web (opcionales)</legend>
 
                     <div class="campo">
                         <label for="empInstagram">Instagram (URL)</label>
@@ -534,10 +530,17 @@
                     </div>
                 </fieldset>
 
-                <div class="botones-fila" style="margin-top:1.25rem;">
+                <div class="botones-fila" style="margin-top:1.25rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
                     <button type="submit" class="btn-mfa-activar" [disabled]="guardandoEmprendimiento()">
-                        {{ guardandoEmprendimiento() ? 'Registrando...' : 'Registrar mi emprendimiento' }}
+                        {{ guardandoEmprendimiento() ? (modoEdicion() ? 'Guardando cambios...' : 'Registrando...') :
+                        (modoEdicion() ? 'Guardar cambios' : 'Registrar mi emprendimiento') }}
                     </button>
+                    @if (modoEdicion()) {
+                    <button type="button" class="btn-cancelar-mfa" (click)="cancelarEdicion()"
+                        [disabled]="guardandoEmprendimiento()">
+                        Cancelar edición
+                    </button>
+                    }
                 </div>
             </form>
         </div>

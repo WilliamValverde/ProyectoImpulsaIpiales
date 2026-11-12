@@ -39,44 +39,12 @@ function validarFormatoUrl(url, etiqueta) {
 }
 
 /**
- * Retorna la lista de emprendimientos en estado 'publicado' para el catálogo.
+ * Valida y normaliza los datos de un emprendimiento (HU-03 / HU-04 / HU-11).
  *
- * @returns {Promise<Array>}
- */
-async function obtenerEmprendimientosPublicados() {
-    return emprendimientosRepository.obtenerEmprendimientosPublicados();
-}
-
-/**
- * Retorna el emprendimiento registrado por el usuario.
- * Lanza un error 404 controlado si no existe, para que el
- * controlador pueda informar al frontend que debe mostrar el
- * formulario de registro.
- *
- * @param {number|string} idUsuario
+ * @param {object} datos
  * @returns {Promise<object>}
  */
-async function obtenerPorUsuario(idUsuario) {
-    const emprendimiento = await emprendimientosRepository.obtenerPorUsuario(idUsuario);
-
-    if (!emprendimiento) {
-        const error = new Error('El usuario aún no tiene un emprendimiento registrado.');
-        error.status = 404;
-        throw error;
-    }
-
-    return emprendimiento;
-}
-
-/**
- * Registra un nuevo emprendimiento para el usuario.
- * Valida campos obligatorios base, canales de contacto y formatos (HU-03 / HU-11).
- *
- * @param {number|string} idUsuario
- * @param {object} datos
- * @returns {Promise<{ id: number, estado: string }>}
- */
-async function registrar(idUsuario, datos = {}) {
+async function validarYNormalizarDatos(datos = {}) {
     // Normalizar enlaces_redes si viene como string JSON o como objeto
     let redes = {};
     if (datos.enlaces_redes) {
@@ -160,21 +128,65 @@ async function registrar(idUsuario, datos = {}) {
     if (facebook) validarFormatoUrl(facebook, 'Facebook');
     if (sitioWeb) validarFormatoUrl(sitioWeb, 'sitio web');
 
-    try {
-        const id = await emprendimientosRepository.crear(idUsuario, {
-            nombre,
-            descripcion,
-            id_categoria_emprendimiento: idCategoria,
-            telefono_contacto: telefono,
-            correo_contacto: correo,
+    return {
+        nombre,
+        descripcion,
+        id_categoria_emprendimiento: idCategoria,
+        telefono_contacto: telefono,
+        correo_contacto: correo,
+        whatsapp,
+        enlaces_redes: {
             whatsapp,
-            enlaces_redes: {
-                whatsapp,
-                instagram_url: instagram,
-                facebook_url: facebook,
-                sitio_web_url: sitioWeb,
-            },
-        });
+            instagram_url: instagram,
+            facebook_url: facebook,
+            sitio_web_url: sitioWeb,
+        },
+    };
+}
+
+/**
+ * Retorna la lista de emprendimientos en estado 'publicado' para el catálogo (HU-08).
+ *
+ * @returns {Promise<Array>}
+ */
+async function obtenerEmprendimientosPublicados() {
+    return emprendimientosRepository.obtenerEmprendimientosPublicados();
+}
+
+/**
+ * Retorna el emprendimiento registrado por el usuario.
+ * Lanza un error 404 controlado si no existe, para que el
+ * controlador pueda informar al frontend que debe mostrar el
+ * formulario de registro.
+ *
+ * @param {number|string} idUsuario
+ * @returns {Promise<object>}
+ */
+async function obtenerPorUsuario(idUsuario) {
+    const emprendimiento = await emprendimientosRepository.obtenerPorUsuario(idUsuario);
+
+    if (!emprendimiento) {
+        const error = new Error('El usuario aún no tiene un emprendimiento registrado.');
+        error.status = 404;
+        throw error;
+    }
+
+    return emprendimiento;
+}
+
+/**
+ * Registra un nuevo emprendimiento para el usuario (HU-03).
+ * Valida campos obligatorios base, canales de contacto y formatos (HU-03 / HU-11).
+ *
+ * @param {number|string} idUsuario
+ * @param {object} datos
+ * @returns {Promise<{ id: number, estado: string }>}
+ */
+async function registrar(idUsuario, datos = {}) {
+    const datosNormalizados = await validarYNormalizarDatos(datos);
+
+    try {
+        const id = await emprendimientosRepository.crear(idUsuario, datosNormalizados);
         return { id, estado: 'pendiente_revision' };
     } catch (err) {
         // ER_DUP_ENTRY indica que el usuario ya tiene un emprendimiento (UNIQUE id_usuario)
@@ -187,8 +199,33 @@ async function registrar(idUsuario, datos = {}) {
     }
 }
 
+/**
+ * Actualiza el emprendimiento del usuario autenticado (HU-04).
+ * Valida campos y formatos requeridos.
+ * Regla de negocio: el estado se fuerza a 'pendiente_revision' para moderación.
+ *
+ * @param {number|string} idUsuario
+ * @param {object} datos
+ * @returns {Promise<{ estado: string }>}
+ */
+async function actualizarEmprendimiento(idUsuario, datos = {}) {
+    const emprendimientoExistente = await emprendimientosRepository.obtenerPorUsuario(idUsuario);
+    if (!emprendimientoExistente) {
+        const error = new Error('No se encontró un emprendimiento asociado a tu cuenta para actualizar.');
+        error.status = 404;
+        throw error;
+    }
+
+    const datosNormalizados = await validarYNormalizarDatos(datos);
+
+    await emprendimientosRepository.actualizarPorUsuario(idUsuario, datosNormalizados);
+
+    return { estado: 'pendiente_revision' };
+}
+
 module.exports = {
     obtenerEmprendimientosPublicados,
     obtenerPorUsuario,
     registrar,
+    actualizarEmprendimiento,
 };

@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
 import {
+    ActualizarEmprendimientoDto,
     Emprendimiento,
     RegistrarEmprendimientoDto,
 } from '../models/emprendimiento.model';
@@ -16,7 +17,7 @@ export class EmprendimientosService {
     private readonly baseUrl = `${environment.apiUrl}/emprendimientos`;
 
     /**
-     * Obtiene el emprendimiento del usuario autenticado.
+     * Obtiene el emprendimiento del usuario autenticado (HU-03).
      * El backend responde 200 si existe o 404 si aún no tiene uno.
      */
     obtenerMiPerfil(): Observable<{ data: Emprendimiento }> {
@@ -24,7 +25,7 @@ export class EmprendimientosService {
     }
 
     /**
-     * Registra un nuevo emprendimiento para el usuario autenticado.
+     * Registra un nuevo emprendimiento para el usuario autenticado (HU-03).
      * Responde 201 Created al crear correctamente.
      */
     registrar(dto: RegistrarEmprendimientoDto): Observable<{ message: string; data: { id: number; estado: string } }> {
@@ -33,5 +34,15 @@ export class EmprendimientosService {
             dto
         );
     }
-}
 
+    /**
+     * Actualiza el perfil de emprendimiento del usuario autenticado (HU-04).
+     * Responde 200 OK y devuelve el nuevo estado ('pendiente_revision').
+     */
+    actualizar(dto: ActualizarEmprendimientoDto): Observable<{ message: string; data?: { estado: string } }> {
+        return this.http.put<{ message: string; data?: { estado: string } }>(
+            `${this.baseUrl}/mi-perfil`,
+            dto
+        );
+    }
+}
