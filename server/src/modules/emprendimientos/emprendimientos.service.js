@@ -39,6 +39,15 @@ function validarFormatoUrl(url, etiqueta) {
 }
 
 /**
+ * Retorna la lista de emprendimientos en estado 'publicado' para el catálogo.
+ *
+ * @returns {Promise<Array>}
+ */
+async function obtenerEmprendimientosPublicados() {
+    return emprendimientosRepository.obtenerEmprendimientosPublicados();
+}
+
+/**
  * Retorna el emprendimiento registrado por el usuario.
  * Lanza un error 404 controlado si no existe, para que el
  * controlador pueda informar al frontend que debe mostrar el
@@ -179,6 +188,7 @@ async function registrar(idUsuario, datos = {}) {
 }
 
 module.exports = {
+    obtenerEmprendimientosPublicados,
     obtenerPorUsuario,
     registrar,
 };

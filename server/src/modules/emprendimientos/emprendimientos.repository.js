@@ -3,6 +3,29 @@
 const pool = require('../../database/pool');
 
 /**
+ * Retorna la lista de emprendimientos en estado 'publicado'.
+ *
+ * @returns {Promise<Array>}
+ */
+async function obtenerEmprendimientosPublicados() {
+    const [rows] = await pool.execute(`
+        SELECT
+            e.id_emprendimiento AS id,
+            e.nombre,
+            e.descripcion,
+            e.imagen_url,
+            ce.nombre AS categoria
+        FROM emprendimientos e
+        LEFT JOIN categorias_emprendimientos ce
+            ON ce.id_categoria_emprendimiento = e.id_categoria_emprendimiento
+        WHERE e.estado = 'publicado'
+        ORDER BY e.nombre ASC
+    `);
+
+    return rows;
+}
+
+/**
  * Retorna el emprendimiento de un usuario cruzando su categoría.
  * Si no existe, retorna undefined.
  *
@@ -112,7 +135,7 @@ async function crear(idUsuario, datos) {
 }
 
 module.exports = {
+    obtenerEmprendimientosPublicados,
     obtenerPorUsuario,
     crear,
 };
-

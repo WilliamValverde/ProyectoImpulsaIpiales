@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { CategoriasPageComponent } from './features/catalog/pages/categorias-page/categorias-page';
+import { CatalogoPageComponent } from './features/catalog/pages/catalogo-page/catalogo-page';
 import { RegistroPageComponent } from './features/auth/pages/registro-page/registro-page';
 import { LoginPageComponent } from './features/auth/pages/login-page/login-page';
 import { PanelPageComponent } from './features/dashboard/pages/panel-page/panel-page';
@@ -11,7 +11,12 @@ import { adminGuard } from './core/guards/admin.guard';
 export const routes: Routes = [
     {
         path: '',
-        component: CategoriasPageComponent,
+        redirectTo: 'catalogo',
+        pathMatch: 'full',
+    },
+    {
+        path: 'catalogo',
+        component: CatalogoPageComponent,
     },
     {
         path: 'registro',
@@ -33,6 +38,6 @@ export const routes: Routes = [
     },
     {
         path: '**',
-        redirectTo: '',
+        redirectTo: 'catalogo',
     },
 ];

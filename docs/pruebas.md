@@ -35,6 +35,7 @@ Verificar que el MVP funciona de punta a punta y que los controles de acceso, mo
 | CP-17 | Un emprendedor consulta estadísticas | Solo se muestran datos de su propio negocio/publicaciones. | HU-18 |
 | CP-18 | El endpoint público recibe un parámetro malformado | Se responde con error controlado; no se filtra información interna. | RNF-01/RNF-08 |
 | CP-19 | Usuario autenticado (emprendedor con política aceptada) crea su perfil de emprendimiento | El registro se persiste en la base de datos con `estado = 'pendiente_revision'`. El frontend muestra la tarjeta de solo lectura con el estado «En revisión». Un segundo intento de registro para el mismo usuario devuelve `409 Conflict`. | HU-03/RF-06/RNF-02/RNF-06 |
+| CP-20 | Consulta pública de emprendimientos | Solo se devuelven negocios con estado 'publicado'; se excluyen negocios en 'borrador', 'pendiente_revision', 'rechazado' u 'oculto'. | HU-08 |
 
 Los códigos HTTP exactos se formalizarán en el contrato de la API. No devolver detalles internos, SQL, claves ni trazas al cliente en producción.
 
@@ -59,7 +60,7 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 - **Administrador de prueba:** `admin@impulsa.local` / Contraseña: `Admin1234` (`rol = 'administrador'`)
 - **Emprendedor de prueba:** `emprendedor.demo@impulsa.local` / Contraseña: `Emprendedor1234` (`rol = 'emprendedor'`)
 
-### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-13, HU-14 y HU-16)
+### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-08, HU-13, HU-14 y HU-16)
 
 | Caso | Endpoint / Flujo | Entrada de prueba | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|
@@ -74,4 +75,5 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 | **CP-12** | `GET /api/v1/politicas/estado-aceptacion` y panel del emprendedor | Usuario autenticado intenta acceder a la gestión sin haber aceptado la política vigente | Se bloquea la visualización de las herramientas de gestión y se exige la lectura y aceptación explícita de la política vigente | Se presenta el aviso/modal bloqueante de políticas en `/panel`; tras aceptar (`POST /api/v1/politicas/aceptar`), el panel de gestión se desbloquea inmediatamente | **Aprobado** |
 | **CP-14** | `GET /api/v1/moderacion/*` y ruta `/moderacion` | Acceso sin sesión (visitante) o con token de rol `emprendedor` | Visitante recibe `401 Unauthorized` y es redirigido a `/login`; emprendedor recibe `403 Forbidden` (`No tiene permisos para realizar esta acción.`) y es redirigido a `/panel` por `adminGuard` | `401` y `403` verificados en backend; protección de ruta con `authGuard` + `adminGuard` verificada en Angular | **Aprobado** |
 | **CP-15** | `POST /api/v1/moderacion/acciones` | Administrador (`admin@impulsa.local`) ejecuta acción `ocultar` o `aprobar` sobre una publicación con detalle de auditoría | Transacción MySQL actualiza el estado en `productos_servicios`, inserta fila de auditoría en `acciones_moderacion` y resuelve el reporte si se vincula `idReporte` | `201 Created`, estado actualizado en BD, registro persistido en `acciones_moderacion` y visible en la pestaña Historial | **Aprobado** |
-| **CP-19** | `POST /api/v1/emprendimientos` y flujo en `/panel` | Emprendedor autenticado (MFA verificado, política aceptada) envía `nombre`, `descripcion`, `id_categoria_emprendimiento`, `telefono_contacto`, `correo_contacto`, `enlaces_redes` | `201 Created`; fila persistida en `emprendimientos` con `estado = 'pendiente_revision'`. Frontend muestra tarjeta de solo lectura. Un segundo `POST` del mismo usuario devuelve `409 Conflict` con mensaje `'Ya tienes un emprendimiento registrado.'` | Pendiente de ejecución | **Pendiente** |
+| **CP-19** | `POST /api/v1/emprendimientos` y flujo en `/panel` | Emprendedor autenticado (MFA verificado, política aceptada) envía `nombre`, `descripcion`, `id_categoria_emprendimiento`, `telefono_contacto`, `correo_contacto`, `enlaces_redes` | `201 Created`; fila persistida en `emprendimientos` con `estado = 'pendiente_revision'`. Frontend muestra tarjeta de solo lectura. Un segundo `POST` del mismo usuario devuelve `409 Conflict` con mensaje `'Ya tienes un emprendimiento registrado.'` | 201 Created y 409 Conflict validados | **Aprobado** |
+| **CP-20** | `GET /api/v1/emprendimientos` y `/catalogo` | Consulta pública sin credenciales | `200 OK`, lista de negocios en estado `'publicado'` con categoría; exclusión de estados no publicados; cuadrícula reactiva y mensaje de vacío amigable | `200 OK`, respuesta `{ data: [...] }` filtrada estrictamente por `estado = 'publicado'`; renderizado correcto de tarjetas y estado vacío amigable en cliente | **Aprobado** |

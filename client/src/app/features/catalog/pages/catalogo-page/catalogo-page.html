@@ -1,0 +1,65 @@
+<div class="catalogo-container">
+  <header class="catalogo-header">
+    <div class="catalogo-titulo-seccion">
+      <h1>Catálogo de Emprendimientos</h1>
+      <p class="catalogo-subtitulo">
+        Conoce los negocios locales, iniciativas y proyectos productivos de Ipiales.
+      </p>
+    </div>
+  </header>
+
+  @if (cargando()) {
+    <div class="estado-contenedor" role="status" aria-live="polite">
+      <div class="spinner"></div>
+      <p class="estado-texto">Cargando emprendimientos...</p>
+    </div>
+  } @else if (error()) {
+    <div class="alerta-error" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="btn-reintentar" (click)="cargarEmprendimientos()">
+        Reintentar
+      </button>
+    </div>
+  } @else if (emprendimientos().length === 0) {
+    <div class="estado-vacio">
+      <div class="icono-vacio">🏪</div>
+      <h2>No hay emprendimientos disponibles</h2>
+      <p>
+        Actualmente no hay emprendimientos en estado publicado. ¡Vuelve pronto para descubrir nuevas propuestas locales!
+      </p>
+    </div>
+  } @else {
+    <div class="catalogo-grid">
+      @for (item of emprendimientos(); track item.id) {
+        <article class="tarjeta-emprendimiento">
+          <div class="tarjeta-imagen-wrapper">
+            @if (item.imagen_url) {
+              <img
+                [src]="item.imagen_url"
+                [alt]="item.nombre"
+                class="tarjeta-imagen"
+                loading="lazy"
+              />
+            } @else {
+              <div class="imagen-placeholder">
+                <span class="placeholder-icono">🏢</span>
+                <span class="placeholder-texto">Sin imagen</span>
+              </div>
+            }
+            @if (item.categoria) {
+              <span class="badge-categoria">{{ item.categoria }}</span>
+            }
+          </div>
+
+          <div class="tarjeta-contenido">
+            <h2 class="tarjeta-nombre">{{ item.nombre }}</h2>
+            <p class="tarjeta-descripcion">
+              {{ item.descripcion || 'Sin descripción disponible.' }}
+            </p>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>
+

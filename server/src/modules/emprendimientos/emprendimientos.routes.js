@@ -7,7 +7,16 @@ const controller   = require('./emprendimientos.controller');
 
 const router = express.Router();
 
-// Todos los endpoints de este módulo requieren sesión autenticada con MFA verificado
+// ==========================================
+// Rutas Públicas
+// ==========================================
+// GET /api/v1/emprendimientos
+// Catálogo público: lista emprendimientos en estado 'publicado'
+router.get('/', controller.listarPublicados);
+
+// ==========================================
+// Rutas Privadas (Requieren sesión autenticada con MFA)
+// ==========================================
 router.use(authenticate);
 
 // GET /api/v1/emprendimientos/mi-perfil
