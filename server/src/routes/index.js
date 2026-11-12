@@ -2,10 +2,10 @@ const express = require('express');
 
 const router = express.Router();
 
-const authRoutes = require('../modules/auth/auth.routes');
-const categoriasRoutes = require('../modules/categorias/categorias.routes');
-const politicasRoutes = require('../modules/politicas/politicas.routes');
-const moderacionRoutes = require('../modules/moderacion/moderacion.routes');
+const authRoutes            = require('../modules/auth/auth.routes');
+const categoriasRoutes      = require('../modules/categorias/categorias.routes');
+const politicasRoutes       = require('../modules/politicas/politicas.routes');
+const moderacionRoutes      = require('../modules/moderacion/moderacion.routes');
 const emprendimientosRoutes = require('../modules/emprendimientos/emprendimientos.routes');
 
 router.use('/auth', authRoutes);

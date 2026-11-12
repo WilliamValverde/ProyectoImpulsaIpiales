@@ -394,9 +394,7 @@
                 <div>
                     <h2>{{ modoEdicion() ? 'Editar Mi Emprendimiento' : 'Registrar Mi Emprendimiento' }}</h2>
                     <p class="placeholder-texto" style="margin-top:0.25rem;">
-                        {{ modoEdicion() ? 'Modifica la información de tu negocio. Al guardar, el perfil volverá a
-                        revisión de moderación antes de reflejar cambios públicos.' : 'Completa la información esencial
-                        de tu negocio para iniciar el proceso de revisión y publicación.' }}
+                        {{ modoEdicion() ? 'Modifica la información de tu negocio. Al guardar, el perfil volverá a revisión de moderación antes de reflejar cambios públicos.' : 'Completa la información esencial de tu negocio para iniciar el proceso de revisión y publicación.' }}
                     </p>
                 </div>
             </div>
@@ -408,7 +406,14 @@
                         maxlength="150" />
                     @if (formEmprendimiento.controls.nombre.invalid &&
                     formEmprendimiento.controls.nombre.touched) {
-                    <small class="error-campo">El nombre es obligatorio y debe tener entre 3 y 150 caracteres.</small>
+                    @if (formEmprendimiento.controls.nombre.errors?.['required'] ||
+                    formEmprendimiento.controls.nombre.errors?.['soloEspacios']) {
+                    <small class="error-campo">El nombre del negocio es obligatorio.</small>
+                    } @else if (formEmprendimiento.controls.nombre.errors?.['minlength']) {
+                    <small class="error-campo">El nombre debe tener al menos 3 caracteres.</small>
+                    } @else if (formEmprendimiento.controls.nombre.errors?.['maxlength']) {
+                    <small class="error-campo">El nombre no puede superar los 150 caracteres.</small>
+                    }
                     }
                 </div>
 
@@ -432,7 +437,12 @@
                         placeholder="Describe brevemente tus productos, servicios o historia comercial..."></textarea>
                     @if (formEmprendimiento.controls.descripcion.invalid &&
                     formEmprendimiento.controls.descripcion.touched) {
-                    <small class="error-campo">La descripción es obligatoria y debe tener al menos 3 caracteres.</small>
+                    @if (formEmprendimiento.controls.descripcion.errors?.['required'] ||
+                    formEmprendimiento.controls.descripcion.errors?.['soloEspacios']) {
+                    <small class="error-campo">La descripción del negocio es obligatoria.</small>
+                    } @else if (formEmprendimiento.controls.descripcion.errors?.['minlength']) {
+                    <small class="error-campo">La descripción debe tener al menos 3 caracteres.</small>
+                    }
                     }
                 </div>
 
@@ -448,7 +458,7 @@
                     (formEmprendimiento.controls.telefono_contacto.touched ||
                     formEmprendimiento.controls.whatsapp.touched ||
                     formEmprendimiento.controls.correo_contacto.touched)) {
-                    <div class="alerta alerta-error" style="margin-bottom: 0.75rem;">
+                    <div class="alerta alerta-error" role="alert" style="margin-bottom: 0.75rem;">
                         Debe ingresar al menos un canal de contacto: Teléfono, WhatsApp o Correo electrónico.
                     </div>
                     }

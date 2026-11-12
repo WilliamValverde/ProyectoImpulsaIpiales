@@ -179,6 +179,7 @@ export class PanelPageComponent implements OnInit {
                 } else if (!this.politicaAceptada()) {
                     this.verificarEstadoPolitica();
                 } else {
+                    // Política ya aceptada (emprendedor): cargar emprendimiento directamente
                     this.cargarEmprendimiento();
                 }
             },
@@ -194,6 +195,7 @@ export class PanelPageComponent implements OnInit {
 
     cargarEmprendimiento(): void {
         if (this.usuario()?.rol !== 'emprendedor') return;
+        if (this.cargandoEmprendimiento()) return;
 
         this.cargandoEmprendimiento.set(true);
         this.errorEmprendimiento.set(null);

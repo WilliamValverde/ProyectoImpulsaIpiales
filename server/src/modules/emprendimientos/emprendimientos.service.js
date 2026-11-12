@@ -72,7 +72,7 @@ async function validarYNormalizarDatos(datos = {}) {
     const facebook = (datos.facebook_url ?? redes.facebook_url)?.toString().trim() || null;
     const sitioWeb = (datos.sitio_web_url ?? redes.sitio_web_url)?.toString().trim() || null;
 
-    // 1. Validación de nombre
+    // 1. Validación de nombre_negocio
     if (!nombre || nombre.length < 3 || nombre.length > 150) {
         const error = new Error('El nombre del negocio es obligatorio y debe tener entre 3 y 150 caracteres.');
         error.status = 400;
@@ -142,6 +142,15 @@ async function validarYNormalizarDatos(datos = {}) {
             sitio_web_url: sitioWeb,
         },
     };
+}
+
+/**
+ * Retorna la lista de emprendimientos en estado 'publicado' para el catálogo (HU-08).
+ *
+ * @returns {Promise<Array>}
+ */
+async function obtenerEmprendimientosPublicados() {
+    return emprendimientosRepository.obtenerEmprendimientosPublicados();
 }
 
 /**
@@ -215,8 +224,8 @@ async function actualizarEmprendimiento(idUsuario, datos = {}) {
 }
 
 module.exports = {
+    obtenerEmprendimientosPublicados,
     obtenerPorUsuario,
     registrar,
     actualizarEmprendimiento,
 };
-

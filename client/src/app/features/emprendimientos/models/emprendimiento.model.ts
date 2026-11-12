@@ -32,4 +32,3 @@ export interface RegistrarEmprendimientoDto {
 }
 
 export type ActualizarEmprendimientoDto = RegistrarEmprendimientoDto;
-

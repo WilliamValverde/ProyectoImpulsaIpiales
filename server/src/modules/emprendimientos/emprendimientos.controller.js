@@ -68,9 +68,25 @@ async function actualizar(req, res, next) {
     }
 }
 
+/**
+ * GET /api/v1/emprendimientos
+ * Retorna la lista de emprendimientos en estado 'publicado' para el catálogo público (HU-08).
+ * - 200 OK → lista de emprendimientos
+ */
+async function listarPublicados(req, res, next) {
+    try {
+        const emprendimientos = await emprendimientosService.obtenerEmprendimientosPublicados();
+        res.status(200).json({
+            data: emprendimientos,
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     obtenerMiPerfil,
     crear,
     actualizar,
+    listarPublicados,
 };
-

@@ -3,6 +3,29 @@
 const pool = require('../../database/pool');
 
 /**
+ * Retorna la lista de emprendimientos en estado 'publicado'.
+ *
+ * @returns {Promise<Array>}
+ */
+async function obtenerEmprendimientosPublicados() {
+    const [rows] = await pool.execute(`
+        SELECT
+            e.id_emprendimiento AS id,
+            e.nombre,
+            e.descripcion,
+            e.imagen_url,
+            ce.nombre AS categoria
+        FROM emprendimientos e
+        LEFT JOIN categorias_emprendimientos ce
+            ON ce.id_categoria_emprendimiento = e.id_categoria_emprendimiento
+        WHERE e.estado = 'publicado'
+        ORDER BY e.nombre ASC
+    `);
+
+    return rows;
+}
+
+/**
  * Retorna el emprendimiento de un usuario cruzando su categoría.
  * Si no existe, retorna undefined.
  *
@@ -43,10 +66,6 @@ async function obtenerPorUsuario(idUsuario) {
  * Solo persiste los campos permitidos en el MVP (HU-03).
  * El estado se fuerza siempre a 'pendiente_revision'.
  *
- * Los campos de redes sociales individuales se aceptan dentro de
- * enlaces_redes (objeto o string JSON) para mantener la interfaz
- * del formulario desacoplada de los nombres de columna internos.
- *
  * @param {number|string} idUsuario
  * @param {{
  *   nombre: string,
@@ -75,6 +94,7 @@ async function crear(idUsuario, datos) {
             try {
                 redes = JSON.parse(enlaces_redes);
             } catch {
+                // Si no es JSON válido se ignora sin lanzar error al cliente
                 redes = {};
             }
         } else if (typeof enlaces_redes === 'object') {
@@ -185,8 +205,8 @@ async function actualizarPorUsuario(idUsuario, datos) {
 }
 
 module.exports = {
+    obtenerEmprendimientosPublicados,
     obtenerPorUsuario,
     crear,
     actualizarPorUsuario,
 };
-

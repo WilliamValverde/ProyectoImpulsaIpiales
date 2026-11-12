@@ -82,13 +82,19 @@ client/src/app/
     │           ├── registro-page.ts
     │           ├── registro-page.html
     │           └── registro-page.css
-    ├── catalog/                     # [BASE INICIAL - POR EXPANDIR EN HU-08, HU-09, HU-12]
+    ├── catalog/                     # [CONSTRUIDO - HU-08, BASE PARA HU-09, HU-12]
     │   ├── data-access/
-    │   │   └── categorias-api.service.ts # Cliente HTTP hacia /api/v1/categorias/* (reutilizable en HU-03, HU-05 y filtros)
+    │   │   ├── categorias-api.service.ts      # Cliente HTTP hacia /api/v1/categorias/* (reutilizable en HU-03, HU-05 y filtros)
+    │   │   └── emprendimientos-api.service.ts # Cliente HTTP hacia /api/v1/emprendimientos (HU-08)
     │   ├── models/
-    │   │   └── categoria.model.ts   # Interfaz de datos de categorías
+    │   │   ├── categoria.model.ts             # Interfaz de datos de categorías
+    │   │   └── emprendimiento-publico.model.ts # Interfaz de datos públicos de emprendimientos (HU-08)
     │   └── pages/
-    │       └── categorias-page/     # Vista inicial de prueba de conectividad (debe evolucionar/reemplazarse por la vitrina pública en HU-08/HU-09/HU-12)
+    │       ├── catalogo-page/                 # Vista standalone con cuadrícula de emprendimientos publicados (HU-08)
+    │       │   ├── catalogo-page.ts
+    │       │   ├── catalogo-page.html
+    │       │   └── catalogo-page.css
+    │       └── categorias-page/               # Vista inicial de prueba de conectividad de categorías
     │           ├── categorias-page.ts
     │           └── categorias-page.html
     ├── dashboard/                   # [CONSTRUIDO] Panel privado de usuario (/panel)
@@ -106,7 +112,11 @@ client/src/app/
     │           ├── bandeja-moderacion-page.ts
     │           ├── bandeja-moderacion-page.html
     │           └── bandeja-moderacion-page.css
-    ├── emprendimientos/             # [RESERVADO] Registro y edición de perfiles comerciales (HU-03, HU-04)
+    ├── emprendimientos/             # [CONSTRUIDO - HU-03] Registro del perfil comercial
+    │   ├── data-access/
+    │   │   └── emprendimientos.service.ts # Cliente HTTP hacia /api/v1/emprendimientos/* (HU-03, HU-04)
+    │   └── models/
+    │       └── emprendimiento.model.ts    # Interfaces Emprendimiento y RegistrarEmprendimientoDto
     ├── publicaciones/               # [RESERVADO] Gestión de productos y servicios (HU-05, HU-06, HU-07)
     ├── home/                        # [RESERVADO] Landing page pública comercial (HU-19)
     └── estadisticas/                # [RESERVADO] Métricas y visualizaciones del negocio (HU-17, HU-18)
@@ -175,11 +185,11 @@ server/src/
     │   ├── moderacion.repository.js # Consultas y transacciones atómicas (connection.beginTransaction()) de moderación
     │   ├── moderacion.routes.js     # Rutas protegidas con authenticate y authorizeRole('administrador')
     │   └── moderacion.service.js    # Reglas de negocio, validación de objetivos, cálculo de estados y auditoría
-    ├── emprendimientos/             # [RESERVADO] Próximo incremento: registro y edición de perfil comercial (HU-03, HU-04)
-    │   ├── emprendimientos.controller.js
-    │   ├── emprendimientos.repository.js
-    │   ├── emprendimientos.routes.js
-    │   └── emprendimientos.service.js
+    ├── emprendimientos/             # [CONSTRUIDO - HU-03, HU-08] Registro de perfil (HU-03) y catálogo público (HU-08)
+    │   ├── emprendimientos.controller.js  # Controladores GET /mi-perfil, POST / (privados) y GET / (público)
+    │   ├── emprendimientos.repository.js  # Consultas SQL: obtenerPorUsuario, crear y listar publicados
+    │   ├── emprendimientos.routes.js      # Rutas protegidas (authenticate) y ruta pública del catálogo
+    │   └── emprendimientos.service.js     # Validaciones, ER_DUP_ENTRY y filtros de estado='publicado'
     ├── publicaciones/               # [RESERVADO] Próximo incremento: productos y servicios (HU-05, HU-06, HU-07)
     ├── reportes/                    # [RESERVADO] Próximo incremento: reporte público ciudadano (HU-15)
     └── estadisticas/                # [RESERVADO] Próximo incremento: visualizaciones y métricas (HU-17, HU-18)
@@ -223,6 +233,7 @@ Todos los endpoints responden en formato JSON y siguen códigos semánticos est�
 | **Salud**      | `GET`   | `/api/v1/health`                         | Público                                     | General       | Comprobación de disponibilidad de la API (`200`).                                                                                 |
 | **Categorías** | `GET`   | `/api/v1/categorias/emprendimientos`     | Público                                     | Catálogo      | Lista las categorías activas para emprendimientos (`200`).                                                                        |
 | **Categorías** | `GET`   | `/api/v1/categorias/publicaciones`       | Público                                     | Catálogo      | Lista las categorías activas para productos/servicios (`200`).                                                                    |
+| **Emprendimientos** | `GET`   | `/api/v1/emprendimientos`                | Público                                     | HU-08         | Retorna la lista de emprendimientos en estado publicado (`200`).                                                                  |
 | **Auth**       | `POST`  | `/api/v1/auth/registro`                  | Público (Rate limit: 20 req/15m)            | HU-01         | Registra un nuevo emprendedor con hash `scrypt` (`201`, `400`, `409`).                                                            |
 | **Auth**       | `POST`  | `/api/v1/auth/login`                     | Público (Rate limit: 10 req/15m)            | HU-02         | Autenticación con contraseña; emite JWT o solicita MFA si aplica (`200`, `401`, `429`).                                           |
 | **Auth**       | `GET`   | `/api/v1/auth/perfil`                    | Autenticado (`Bearer`)                      | HU-02         | Devuelve los datos de la cuenta en sesión (`200`, `401`).                                                                         |
@@ -241,9 +252,9 @@ Todos los endpoints responden en formato JSON y siguen códigos semánticos est�
 | **Moderación** | `GET`   | `/api/v1/moderacion/historial`           | Exclusivo `administrador`                   | HU-16         | Historial de auditoría de las acciones registradas en `acciones_moderacion` (`200`, `401`, `403`).                                |
 | **Moderación** | `POST`  | `/api/v1/moderacion/acciones`            | Exclusivo `administrador`                   | HU-16 / CP-15 | Aplica decisión transaccional (`aprobar`, `rechazar`, `ocultar`, `restablecer`, `retirar`) y audita (`201`, `400`, `401`, `403`). |
 | **Moderación** | `PATCH` | `/api/v1/moderacion/reportes/:id/estado` | Exclusivo `administrador`                   | HU-16         | Modifica estado de un reporte a `en_revision`, `resuelto` o `descartado` con notas (`200`, `400`, `401`, `403`, `404`).           |
-| **Emprendimientos** | `POST`  | `/api/v1/emprendimientos`                | Autenticado (`Bearer`)                      | HU-03         | Registra el perfil comercial del emprendedor asociado a su cuenta con estado `pendiente_revision` (`201`, `400`, `409`).             |
-| **Emprendimientos** | `GET`   | `/api/v1/emprendimientos/mi-perfil`      | Autenticado (`Bearer`)                      | HU-03 / HU-04 | Consulta el perfil comercial del emprendedor en sesión cruzado con su categoría (`200`, `404`).                                     |
-| **Emprendimientos** | `PUT`   | `/api/v1/emprendimientos/mi-perfil`      | Autenticado (`Bearer`)                      | HU-04 / CP-20 | Actualiza el perfil comercial propio y fuerza el estado a `pendiente_revision` para re-moderación (`200`, `400`, `404`).          |
+| **Emprendimientos** | `POST`  | `/api/v1/emprendimientos`               | Autenticado (`Bearer`) — solo `emprendedor` | HU-03         | Registra el perfil del negocio del usuario; estado inicial forzado a `pendiente_revision` (`201`, `400`, `409`).                 |
+| **Emprendimientos** | `GET`   | `/api/v1/emprendimientos/mi-perfil`     | Autenticado (`Bearer`) — solo `emprendedor` | HU-03 / HU-04 | Consulta el perfil comercial del usuario autenticado cruzado con su categoría (`200`, `401`, `404`).                             |
+| **Emprendimientos** | `PUT`   | `/api/v1/emprendimientos/mi-perfil`     | Autenticado (`Bearer`) — solo `emprendedor` | HU-04 / CP-20 | Actualiza el perfil comercial propio y fuerza el estado a `pendiente_revision` para re-moderación (`200`, `400`, `401`, `404`).  |
 
 ---
 
@@ -358,14 +369,14 @@ A la fecha, las siguientes capacidades se encuentran completamente implementadas
 | **HU-13 (TOTP / 2FA)**       | Cifrado simétrico `AES-256-GCM`, TOTP RFC 6238, Base32 RFC 4648, prevención de ataques de reproducción, código de recuperación de emergencia, activación guiada en panel y segundo factor en login.                                                                     | **Completado y Verificado** (CP-10, CP-11)        |
 | **HU-14 (Políticas)**        | Semilla SQL de política 1.0, endpoints de consulta y aceptación idempotente, servicio Angular `PoliticasService` y control de acceso que bloquea la gestión del emprendedor hasta aceptar los términos.                                                                 | **Completado y Verificado** (CP-12)               |
 | **HU-16 (Moderación)**       | Módulo completo de moderación backend protegido con `authenticate` y `authorizeRole('administrador')`, transacciones atómicas con registro en `acciones_moderacion`, resolución de reportes, `adminGuard` y bandeja administrativa standalone en Angular `/moderacion`. | **Completado y Verificado** (CP-14, CP-15)        |
-| **HU-03 (Registro Emprendimiento)** | Módulo `emprendimientos` backend con `authenticate`, creación asociada a `req.user.id`, captura de canales de contacto (HU-11), estado forzado `pendiente_revision`, formulario reactivo e integración en `/panel`. | **Completado y Verificado** (CP-19) |
-| **HU-04 (Edición Emprendimiento)**  | Endpoint `PUT /api/v1/emprendimientos/mi-perfil` protegido con `authenticate`, modificación exclusiva del titular (`req.user.id`), forzado de estado `pendiente_revision` para re-moderación, modo edición y formulario reactivo en `/panel`. | **Completado y Verificado** (CP-07, CP-20, CP-21) |
+| **HU-03 (Registro emprendimiento)** | Módulo `emprendimientos/` backend con repositorio (LEFT JOIN categoría), servicio con detección `ER_DUP_ENTRY → 409`, controladores `GET /mi-perfil` y `POST /`, rutas protegidas con `authenticate`. Frontend: `EmprendimientosService`, modelo `Emprendimiento`, formulario reactivo con categorías dinámicas vía `CategoriasApiService` y tarjeta de solo lectura en `PanelPageComponent`. Estado forzado a `pendiente_revision`. | **Completado y Verificado** (CP-19)                |
+| **HU-04 (Edición Emprendimiento)**  | Endpoint `PUT /api/v1/emprendimientos/mi-perfil` protegido con `authenticate`, modificación exclusiva del titular (`req.user.id`), forzado de estado `pendiente_revision` para re-moderación, modo edición y formulario reactivo en `/panel`. | **Completado y Verificado** (CP-21) |
+| **HU-08 (Consultar emprendimientos)** | Endpoint público `GET /api/v1/emprendimientos` con filtro estricto por `estado = 'publicado'`, componentes y modelos en Angular (`EmprendimientosApiService`, `CatalogoPageComponent`), cuadrícula responsive de tarjetas, estados de carga y mensaje amigable de vacío. | **Completado y Verificado** (CP-20)        |
 | **Vista `/panel`**           | Componente adaptativo que muestra gestión comercial y políticas para el emprendedor, y supervisión con enlace directo a moderación sin políticas para el administrador.                                                                                                 | **Completado y Verificado**                       |
 
 ### Próximos incrementos planificados:
-
 - **HU-05 / HU-06 / HU-07:** Creación, edición y retiro de productos o servicios del catálogo (`publicaciones/`).
-- **HU-08 / HU-09 / HU-12:** Vitrina pública de emprendimientos/publicaciones, buscador por texto, filtros por categoría y vista de detalle en `features/catalog/` (reemplazando la vista inicial de prueba `categorias-page` y reutilizando `categorias-api.service.ts`).
+- **HU-09 / HU-12:** Buscador por texto, filtros por categoría y vista de detalle de publicaciones/emprendimientos en `features/catalog/` (reutilizando `categorias-api.service.ts`).
 - **HU-15:** Formulario público para que visitantes reporten perfiles o publicaciones sospechosas (`reportes/`).
 - **HU-17 / HU-18:** Registro de visualizaciones deduplicadas y tablero de estadísticas comerciales (`estadisticas/`).
 - **HU-19:** Landing page institucional de presentación (`home/`).
