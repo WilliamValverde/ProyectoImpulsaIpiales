@@ -211,6 +211,28 @@
   overflow: hidden;
 }
 
+.tarjeta-pie {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.btn-ver-negocio {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #2563eb;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.btn-ver-negocio:hover {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
 @media (max-width: 640px) {
   .catalogo-container {
     margin: 1.25rem auto;

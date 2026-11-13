@@ -56,6 +56,11 @@
             <p class="tarjeta-descripcion">
               {{ item.descripcion || 'Sin descripción disponible.' }}
             </p>
+            <div class="tarjeta-pie">
+              <a [routerLink]="['/catalogo', item.id]" class="btn-ver-negocio">
+                Ver catálogo y contacto &rarr;
+              </a>
+            </div>
           </div>
         </article>
       }

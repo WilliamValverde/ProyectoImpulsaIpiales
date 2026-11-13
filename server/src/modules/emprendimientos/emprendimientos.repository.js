@@ -204,9 +204,80 @@ async function actualizarPorUsuario(idUsuario, datos) {
     return result.affectedRows;
 }
 
+/**
+ * Retorna los datos comerciales de un emprendimiento publicado por su ID (HU-09).
+ * Si no existe o su estado no es 'publicado', retorna undefined.
+ *
+ * @param {number|string} idEmprendimiento
+ * @returns {Promise<object|undefined>}
+ */
+async function obtenerEmprendimientoPublicadoPorId(idEmprendimiento) {
+    const [rows] = await pool.execute(
+        `SELECT
+            e.id_emprendimiento AS id,
+            e.id_emprendimiento,
+            e.nombre,
+            e.descripcion,
+            e.telefono,
+            e.correo_contacto,
+            e.direccion,
+            e.whatsapp,
+            e.instagram_url,
+            e.facebook_url,
+            e.sitio_web_url,
+            e.imagen_url,
+            e.estado,
+            e.fecha_publicacion,
+            ce.nombre AS categoria
+        FROM emprendimientos e
+        LEFT JOIN categorias_emprendimientos ce
+            ON ce.id_categoria_emprendimiento = e.id_categoria_emprendimiento
+        WHERE e.id_emprendimiento = ? AND e.estado = 'publicado'`,
+        [idEmprendimiento]
+    );
+
+    return rows[0];
+}
+
+/**
+ * Retorna las publicaciones (productos/servicios) en estado 'publicado'
+ * pertenecientes a un emprendimiento (HU-09).
+ *
+ * @param {number|string} idEmprendimiento
+ * @returns {Promise<Array<object>>}
+ */
+async function obtenerPublicacionesPorEmprendimiento(idEmprendimiento) {
+    const [rows] = await pool.execute(
+        `SELECT
+            p.id_producto AS id,
+            p.id_producto,
+            p.id_emprendimiento,
+            p.id_categoria_publicacion,
+            p.tipo,
+            p.nombre,
+            p.descripcion,
+            p.precio,
+            p.imagen_url,
+            p.estado,
+            p.fecha_publicacion,
+            p.fecha_creacion,
+            cp.nombre AS nombre_categoria
+        FROM productos_servicios p
+        LEFT JOIN categorias_publicaciones cp
+            ON p.id_categoria_publicacion = cp.id_categoria_publicacion
+        WHERE p.id_emprendimiento = ? AND p.estado = 'publicado'
+        ORDER BY p.fecha_creacion DESC`,
+        [idEmprendimiento]
+    );
+
+    return rows;
+}
+
 module.exports = {
     obtenerEmprendimientosPublicados,
     obtenerPorUsuario,
     crear,
     actualizarPorUsuario,
+    obtenerEmprendimientoPublicadoPorId,
+    obtenerPublicacionesPorEmprendimiento,
 };

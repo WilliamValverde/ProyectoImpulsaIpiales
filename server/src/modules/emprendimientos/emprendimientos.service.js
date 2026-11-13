@@ -223,9 +223,51 @@ async function actualizarEmprendimiento(idUsuario, datos = {}) {
     return { estado: 'pendiente_revision' };
 }
 
+/**
+ * Retorna el perfil comercial de un emprendimiento publicado por su ID (HU-09).
+ * Lanza un error 404 si el emprendimiento no existe o no se encuentra publicado.
+ *
+ * @param {number|string} id
+ * @returns {Promise<object>}
+ */
+async function obtenerEmprendimientoPublicadoPorId(id) {
+    const idNumero = Number(id);
+    if (!id || !Number.isInteger(idNumero) || idNumero <= 0) {
+        const error = new Error('El emprendimiento solicitado no existe o no se encuentra publicado.');
+        error.status = 404;
+        throw error;
+    }
+
+    const emprendimiento = await emprendimientosRepository.obtenerEmprendimientoPublicadoPorId(idNumero);
+    if (!emprendimiento) {
+        const error = new Error('El emprendimiento solicitado no existe o no se encuentra publicado.');
+        error.status = 404;
+        throw error;
+    }
+
+    return emprendimiento;
+}
+
+/**
+ * Retorna las publicaciones (productos/servicios) en estado 'publicado'
+ * pertenecientes a un emprendimiento publicado (HU-09).
+ * Lanza un error 404 si el emprendimiento no existe o no se encuentra publicado.
+ *
+ * @param {number|string} id
+ * @returns {Promise<Array<object>>}
+ */
+async function obtenerPublicacionesPorEmprendimiento(id) {
+    // Valida que el negocio exista y esté en estado 'publicado' antes de listar
+    await obtenerEmprendimientoPublicadoPorId(id);
+
+    return emprendimientosRepository.obtenerPublicacionesPorEmprendimiento(Number(id));
+}
+
 module.exports = {
     obtenerEmprendimientosPublicados,
     obtenerPorUsuario,
     registrar,
     actualizarEmprendimiento,
+    obtenerEmprendimientoPublicadoPorId,
+    obtenerPublicacionesPorEmprendimiento,
 };
