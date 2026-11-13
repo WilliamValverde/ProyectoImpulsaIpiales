@@ -38,8 +38,63 @@ async function listarMisPublicaciones(req, res, next) {
     }
 }
 
+/**
+ * PUT /api/v1/publicaciones/:id
+ * Edita un producto o servicio propio del emprendedor autenticado (HU-06).
+ * - 200 OK        → publicación actualizada y puesta en 'pendiente_revision'
+ * - 400 Bad Request → campos inválidos
+ * - 403 Forbidden  → la publicación no pertenece al usuario
+ * - 404 Not Found  → publicación inexistente
+ */
+async function actualizar(req, res, next) {
+    try {
+        const idPublicacion = parseInt(req.params.id, 10);
+        if (Number.isNaN(idPublicacion) || idPublicacion <= 0) {
+            return res.status(400).json({ message: 'El identificador de la publicación no es válido.' });
+        }
+
+        const resultado = await publicacionesService.actualizarPublicacion(req.user.id, idPublicacion, req.body);
+        res.status(200).json({
+            message: 'Publicación actualizada y enviada a revisión.',
+            data: resultado,
+        });
+    } catch (error) {
+        if (error.status === 400 || error.status === 403 || error.status === 404) {
+            return res.status(error.status).json({ message: error.message });
+        }
+        next(error);
+    }
+}
+
+/**
+ * PATCH /api/v1/publicaciones/:id/retirar
+ * Retira (soft delete) una publicación del emprendedor autenticado (HU-07).
+ * - 200 OK        → publicación retirada (estado = 'retirado', sin DELETE físico)
+ * - 400 Bad Request → id inválido
+ * - 403 Forbidden  → la publicación no pertenece al usuario
+ * - 404 Not Found  → publicación inexistente
+ */
+async function retirar(req, res, next) {
+    try {
+        const idPublicacion = parseInt(req.params.id, 10);
+        if (Number.isNaN(idPublicacion) || idPublicacion <= 0) {
+            return res.status(400).json({ message: 'El identificador de la publicación no es válido.' });
+        }
+
+        const resultado = await publicacionesService.retirarPublicacion(req.user.id, idPublicacion);
+        res.status(200).json(resultado);
+    } catch (error) {
+        if (error.status === 400 || error.status === 403 || error.status === 404) {
+            return res.status(error.status).json({ message: error.message });
+        }
+        next(error);
+    }
+}
+
 module.exports = {
     crear,
     listarMisPublicaciones,
+    actualizar,
+    retirar,
 };
 

@@ -3,7 +3,11 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
-import { CrearPublicacionDto, Publicacion } from '../models/publicacion.model';
+import {
+    ActualizarPublicacionDto,
+    CrearPublicacionDto,
+    Publicacion,
+} from '../models/publicacion.model';
 
 @Injectable({
     providedIn: 'root',
@@ -25,6 +29,22 @@ export class PublicacionesService {
      */
     listarMisPublicaciones(): Observable<{ data: Publicacion[] }> {
         return this.http.get<{ data: Publicacion[] }>(`${this.baseUrl}/mis-publicaciones`);
+    }
+
+    /**
+     * Actualiza un producto o servicio propio; fuerza re-moderación (HU-06).
+     * El backend responde 200 OK con los datos actualizados.
+     */
+    actualizar(id: number, dto: ActualizarPublicacionDto): Observable<{ message: string; data: Publicacion }> {
+        return this.http.put<{ message: string; data: Publicacion }>(`${this.baseUrl}/${id}`, dto);
+    }
+
+    /**
+     * Retira (soft delete) una publicación propia sin eliminarla físicamente (HU-07).
+     * El backend responde 200 OK con mensaje de confirmación.
+     */
+    retirar(id: number): Observable<{ message: string }> {
+        return this.http.patch<{ message: string }>(`${this.baseUrl}/${id}/retirar`, {});
     }
 }
 

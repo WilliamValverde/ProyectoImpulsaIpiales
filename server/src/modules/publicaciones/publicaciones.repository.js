@@ -111,9 +111,93 @@ async function listarPorEmprendimiento(idEmprendimiento) {
     return rows;
 }
 
+/**
+ * Obtiene una publicación verificando también la propiedad del usuario (para validar existencia y titularidad).
+ *
+ * @param {number|string} idProducto
+ * @param {number|string} idUsuario
+ * @returns {Promise<object|undefined>}
+ */
+async function obtenerPorIdYUsuario(idProducto, idUsuario) {
+    const [rows] = await pool.execute(
+        `SELECT p.id_producto, p.id_emprendimiento, p.estado
+        FROM productos_servicios p
+        JOIN emprendimientos e ON p.id_emprendimiento = e.id_emprendimiento
+        WHERE p.id_producto = ? AND e.id_usuario = ?`,
+        [idProducto, idUsuario]
+    );
+
+    return rows[0];
+}
+
+/**
+ * Actualiza una publicación garantizando que pertenece al usuario autenticado (RNF-02).
+ * Fuerza estado = 'pendiente_revision' para re-moderación del contenido modificado.
+ *
+ * @param {number|string} idUsuario
+ * @param {number|string} idProducto
+ * @param {{
+ *   tipo: 'producto'|'servicio',
+ *   nombre: string,
+ *   descripcion?: string|null,
+ *   precio?: number|null,
+ *   id_categoria_publicacion?: number|null
+ * }} datos
+ * @returns {Promise<number>} affectedRows
+ */
+async function actualizarPorUsuarioYId(idUsuario, idProducto, datos) {
+    const {
+        tipo,
+        nombre,
+        descripcion = null,
+        precio = null,
+        id_categoria_publicacion = null,
+    } = datos;
+
+    const [result] = await pool.execute(
+        `UPDATE productos_servicios p
+         JOIN emprendimientos e ON p.id_emprendimiento = e.id_emprendimiento
+         SET
+             p.tipo                     = ?,
+             p.nombre                   = ?,
+             p.descripcion              = ?,
+             p.precio                   = ?,
+             p.id_categoria_publicacion = ?,
+             p.estado                   = 'pendiente_revision'
+         WHERE p.id_producto = ? AND e.id_usuario = ?`,
+        [tipo, nombre, descripcion, precio, id_categoria_publicacion, idProducto, idUsuario]
+    );
+
+    return result.affectedRows;
+}
+
+/**
+ * Retira una publicación (soft delete) cambiando su estado a 'retirado'.
+ * Garantiza la propiedad mediante JOIN con emprendimientos por id_usuario (RNF-02).
+ *
+ * @param {number|string} idUsuario
+ * @param {number|string} idProducto
+ * @returns {Promise<number>} affectedRows
+ */
+async function retirarPorUsuarioYId(idUsuario, idProducto) {
+    const [result] = await pool.execute(
+        `UPDATE productos_servicios p
+         JOIN emprendimientos e ON p.id_emprendimiento = e.id_emprendimiento
+         SET p.estado = 'retirado'
+         WHERE p.id_producto = ? AND e.id_usuario = ?`,
+        [idProducto, idUsuario]
+    );
+
+    return result.affectedRows;
+}
+
 module.exports = {
     crear,
     obtenerPorId,
+    obtenerPorIdYUsuario,
     listarPorEmprendimiento,
+    obtenerPorEmprendimiento: listarPorEmprendimiento,
+    actualizarPorUsuarioYId,
+    retirarPorUsuarioYId,
 };
 

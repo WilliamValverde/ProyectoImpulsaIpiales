@@ -26,6 +26,18 @@ import {
 import { Publicacion } from '../../../publicaciones/models/publicacion.model';
 import { Categoria } from '../../../catalog/models/categoria.model';
 
+function precioValidoValidator(control: AbstractControl): ValidationErrors | null {
+    if (control.value === null || control.value === undefined || control.value === '') {
+        return null;
+    }
+    const strVal = control.value.toString().replace(/\./g, '').replace(/,/g, '').trim();
+    const num = Number(strVal);
+    if (Number.isNaN(num) || num < 0) {
+        return { precioInvalido: true };
+    }
+    return null;
+}
+
 function noSoloEspaciosValidator(control: AbstractControl): ValidationErrors | null {
     if (!control.value) return null;
     return typeof control.value === 'string' && control.value.trim().length === 0
@@ -108,10 +120,12 @@ export class PanelPageComponent implements OnInit {
     readonly mensajeExitoEmprendimiento = signal<string | null>(null);
     readonly categorias = signal<Categoria[]>([]);
 
-    // Estados para HU-05 (Crear productos o servicios)
+    // Estados para HU-05 y HU-06: Publicaciones (Catálogo)
     readonly publicaciones = signal<Publicacion[]>([]);
     readonly cargandoPublicaciones = signal(false);
     readonly mostrarFormPublicacion = signal(false);
+    readonly modoEdicionPublicacion = signal(false);
+    readonly idPublicacionSeleccionada = signal<number | null>(null);
     readonly guardandoPublicacion = signal(false);
     readonly errorPublicacion = signal<string | null>(null);
     readonly mensajeExitoPublicacion = signal<string | null>(null);
@@ -126,7 +140,7 @@ export class PanelPageComponent implements OnInit {
         codigo: ['', [Validators.required]],
     });
 
-    // Formulario de publicación de producto/servicio (HU-05)
+    // Formulario de publicación de producto/servicio (HU-05 / HU-06)
     readonly formPublicacion = this.fb.group({
         tipo: ['producto' as 'producto' | 'servicio', [Validators.required]],
         nombre: [
@@ -139,7 +153,7 @@ export class PanelPageComponent implements OnInit {
             ],
         ],
         descripcion: [''],
-        precio: [null as number | null, [Validators.min(0)]],
+        precio: ['' as string | null, [precioValidoValidator]],
         id_categoria_publicacion: [null as number | null],
     });
 
@@ -370,7 +384,21 @@ export class PanelPageComponent implements OnInit {
         return etiquetas[estado] ?? estado;
     }
 
-    // ─── HU-05: Gestión de Catálogo y Publicaciones ─────────────────────────────
+    // ─── HU-05 & HU-06: Gestión de Catálogo y Publicaciones ─────────────────────
+
+    onPrecioInput(event: Event): void {
+        const input = event.target as HTMLInputElement;
+        const valorLimpio = input.value.replace(/\D/g, '');
+        if (!valorLimpio) {
+            this.formPublicacion.controls.precio.setValue('', { emitEvent: false });
+            input.value = '';
+            return;
+        }
+        const numero = parseInt(valorLimpio, 10);
+        const formateado = numero.toLocaleString('es-CO');
+        this.formPublicacion.controls.precio.setValue(formateado, { emitEvent: false });
+        input.value = formateado;
+    }
 
     cargarPublicaciones(): void {
         const emp = this.emprendimiento();
@@ -400,11 +428,13 @@ export class PanelPageComponent implements OnInit {
     abrirFormPublicacion(): void {
         this.errorPublicacion.set(null);
         this.mensajeExitoPublicacion.set(null);
+        this.modoEdicionPublicacion.set(false);
+        this.idPublicacionSeleccionada.set(null);
         this.formPublicacion.reset({
             tipo: 'producto',
             nombre: '',
             descripcion: '',
-            precio: null,
+            precio: '',
             id_categoria_publicacion: null,
         });
         this.formPublicacion.markAsPristine();
@@ -413,13 +443,38 @@ export class PanelPageComponent implements OnInit {
         this.mostrarFormPublicacion.set(true);
     }
 
+    iniciarEdicionPublicacion(pub: Publicacion): void {
+        this.cargarCategoriasPublicaciones();
+        this.idPublicacionSeleccionada.set(pub.id_producto);
+        this.modoEdicionPublicacion.set(true);
+        this.mostrarFormPublicacion.set(true);
+        this.errorPublicacion.set(null);
+        this.mensajeExitoPublicacion.set(null);
+
+        const precioFormateado = pub.precio !== null && pub.precio !== undefined
+            ? Number(pub.precio).toLocaleString('es-CO')
+            : '';
+
+        this.formPublicacion.patchValue({
+            tipo: pub.tipo,
+            nombre: pub.nombre,
+            descripcion: pub.descripcion ?? '',
+            precio: precioFormateado,
+            id_categoria_publicacion: pub.id_categoria_publicacion,
+        });
+        this.formPublicacion.markAsPristine();
+        this.formPublicacion.markAsUntouched();
+    }
+
     cancelarFormPublicacion(): void {
         this.mostrarFormPublicacion.set(false);
+        this.modoEdicionPublicacion.set(false);
+        this.idPublicacionSeleccionada.set(null);
         this.formPublicacion.reset({
             tipo: 'producto',
             nombre: '',
             descripcion: '',
-            precio: null,
+            precio: '',
             id_categoria_publicacion: null,
         });
         this.errorPublicacion.set(null);
@@ -436,39 +491,58 @@ export class PanelPageComponent implements OnInit {
         this.mensajeExitoPublicacion.set(null);
 
         const v = this.formPublicacion.getRawValue();
+        const precioLimpioStr = v.precio
+            ? v.precio.toString().replace(/\./g, '').replace(/,/g, '').trim()
+            : '';
+        const precio = precioLimpioStr !== '' ? Number(precioLimpioStr) : null;
+
         const payload = {
             tipo: (v.tipo ?? 'producto') as 'producto' | 'servicio',
             nombre: v.nombre?.trim() ?? '',
             descripcion: v.descripcion?.trim() || null,
-            precio: v.precio !== null && v.precio !== undefined && (v.precio as any) !== ''
-                ? Number(v.precio)
-                : null,
+            precio,
             id_categoria_publicacion: v.id_categoria_publicacion
                 ? Number(v.id_categoria_publicacion)
                 : null,
         };
 
-        this.publicacionesService.crear(payload).subscribe({
-            next: () => {
+        if (this.modoEdicionPublicacion()) {
+            const idPub = this.idPublicacionSeleccionada();
+            if (!idPub) {
                 this.guardandoPublicacion.set(false);
-                this.mensajeExitoPublicacion.set('La publicación ha sido enviada a revisión.');
-                this.mostrarFormPublicacion.set(false);
-                this.formPublicacion.reset({
-                    tipo: 'producto',
-                    nombre: '',
-                    descripcion: '',
-                    precio: null,
-                    id_categoria_publicacion: null,
-                });
-                this.cargarPublicaciones();
-            },
-            error: (err: HttpErrorResponse) => {
-                this.guardandoPublicacion.set(false);
-                this.errorPublicacion.set(
-                    err.error?.message ?? 'No fue posible registrar la publicación. Intente de nuevo.'
-                );
-            },
-        });
+                return;
+            }
+
+            this.publicacionesService.actualizar(idPub, payload).subscribe({
+                next: () => {
+                    this.guardandoPublicacion.set(false);
+                    this.mensajeExitoPublicacion.set('Publicación actualizada y enviada a revisión.');
+                    this.cancelarFormPublicacion();
+                    this.cargarPublicaciones();
+                },
+                error: (err: HttpErrorResponse) => {
+                    this.guardandoPublicacion.set(false);
+                    this.errorPublicacion.set(
+                        err.error?.message ?? 'No fue posible actualizar la publicación. Intente de nuevo.'
+                    );
+                },
+            });
+        } else {
+            this.publicacionesService.crear(payload).subscribe({
+                next: () => {
+                    this.guardandoPublicacion.set(false);
+                    this.mensajeExitoPublicacion.set('La publicación ha sido enviada a revisión.');
+                    this.cancelarFormPublicacion();
+                    this.cargarPublicaciones();
+                },
+                error: (err: HttpErrorResponse) => {
+                    this.guardandoPublicacion.set(false);
+                    this.errorPublicacion.set(
+                        err.error?.message ?? 'No fue posible registrar la publicación. Intente de nuevo.'
+                    );
+                },
+            });
+        }
     }
 
     // ─── HU-14: Políticas de Publicación ───────────────────────────────────────
