@@ -18,4 +18,12 @@ export class CategoriasApiService {
         )
         .pipe(map((respuesta) => respuesta.data));
     }
+
+    listarCategoriasPublicaciones(): Observable<Categoria[]> {
+        return this.http
+        .get<{ data: Categoria[] }>(
+            `${environment.apiUrl}/categorias/publicaciones`
+        )
+        .pipe(map((respuesta) => respuesta.data));
+    }
 }

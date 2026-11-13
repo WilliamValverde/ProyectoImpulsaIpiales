@@ -18,10 +18,12 @@ import {
 } from '../../data-access/politicas.service';
 import { EmprendimientosService } from '../../../emprendimientos/data-access/emprendimientos.service';
 import { CategoriasApiService } from '../../../catalog/data-access/categorias-api.service';
+import { PublicacionesService } from '../../../publicaciones/data-access/publicaciones.service';
 import {
     Emprendimiento,
     RegistrarEmprendimientoDto,
 } from '../../../emprendimientos/models/emprendimiento.model';
+import { Publicacion } from '../../../publicaciones/models/publicacion.model';
 import { Categoria } from '../../../catalog/models/categoria.model';
 
 function noSoloEspaciosValidator(control: AbstractControl): ValidationErrors | null {
@@ -73,6 +75,7 @@ export class PanelPageComponent implements OnInit {
     private readonly politicasService = inject(PoliticasService);
     private readonly emprendimientosService = inject(EmprendimientosService);
     private readonly categoriasApiService = inject(CategoriasApiService);
+    private readonly publicacionesService = inject(PublicacionesService);
     readonly authService = inject(AuthService);
 
     readonly cerrandoSesion = signal(false);
@@ -105,6 +108,15 @@ export class PanelPageComponent implements OnInit {
     readonly mensajeExitoEmprendimiento = signal<string | null>(null);
     readonly categorias = signal<Categoria[]>([]);
 
+    // Estados para HU-05 (Crear productos o servicios)
+    readonly publicaciones = signal<Publicacion[]>([]);
+    readonly cargandoPublicaciones = signal(false);
+    readonly mostrarFormPublicacion = signal(false);
+    readonly guardandoPublicacion = signal(false);
+    readonly errorPublicacion = signal<string | null>(null);
+    readonly mensajeExitoPublicacion = signal<string | null>(null);
+    readonly categoriasPublicaciones = signal<Categoria[]>([]);
+
     readonly formActivar = this.fb.nonNullable.group({
         codigo: ['', [Validators.required]],
     });
@@ -112,6 +124,23 @@ export class PanelPageComponent implements OnInit {
     readonly formDesactivar = this.fb.nonNullable.group({
         password: ['', [Validators.required]],
         codigo: ['', [Validators.required]],
+    });
+
+    // Formulario de publicación de producto/servicio (HU-05)
+    readonly formPublicacion = this.fb.group({
+        tipo: ['producto' as 'producto' | 'servicio', [Validators.required]],
+        nombre: [
+            '',
+            [
+                Validators.required,
+                Validators.minLength(3),
+                Validators.maxLength(150),
+                noSoloEspaciosValidator,
+            ],
+        ],
+        descripcion: [''],
+        precio: [null as number | null, [Validators.min(0)]],
+        id_categoria_publicacion: [null as number | null],
     });
 
     // Formulario de emprendimiento (HU-03 / HU-04 / HU-11)
@@ -206,6 +235,7 @@ export class PanelPageComponent implements OnInit {
                 this.emprendimiento.set(res.data);
                 this.mostrarFormEmprendimiento.set(false);
                 this.modoEdicion.set(false);
+                this.cargarPublicaciones();
             },
             error: (err: HttpErrorResponse) => {
                 this.cargandoEmprendimiento.set(false);
@@ -335,8 +365,110 @@ export class PanelPageComponent implements OnInit {
             rechazado:          'Rechazado',
             oculto:             'Oculto',
             borrador:           'Borrador',
+            retirado:           'Retirado',
         };
         return etiquetas[estado] ?? estado;
+    }
+
+    // ─── HU-05: Gestión de Catálogo y Publicaciones ─────────────────────────────
+
+    cargarPublicaciones(): void {
+        const emp = this.emprendimiento();
+        if (!emp) return;
+
+        this.cargandoPublicaciones.set(true);
+        this.publicacionesService.listarMisPublicaciones().subscribe({
+            next: (res) => {
+                this.cargandoPublicaciones.set(false);
+                this.publicaciones.set(res.data ?? []);
+            },
+            error: () => {
+                this.cargandoPublicaciones.set(false);
+            },
+        });
+    }
+
+    cargarCategoriasPublicaciones(): void {
+        if (this.categoriasPublicaciones().length > 0) return;
+
+        this.categoriasApiService.listarCategoriasPublicaciones().subscribe({
+            next: (cats) => this.categoriasPublicaciones.set(cats),
+            error: () => this.categoriasPublicaciones.set([]),
+        });
+    }
+
+    abrirFormPublicacion(): void {
+        this.errorPublicacion.set(null);
+        this.mensajeExitoPublicacion.set(null);
+        this.formPublicacion.reset({
+            tipo: 'producto',
+            nombre: '',
+            descripcion: '',
+            precio: null,
+            id_categoria_publicacion: null,
+        });
+        this.formPublicacion.markAsPristine();
+        this.formPublicacion.markAsUntouched();
+        this.cargarCategoriasPublicaciones();
+        this.mostrarFormPublicacion.set(true);
+    }
+
+    cancelarFormPublicacion(): void {
+        this.mostrarFormPublicacion.set(false);
+        this.formPublicacion.reset({
+            tipo: 'producto',
+            nombre: '',
+            descripcion: '',
+            precio: null,
+            id_categoria_publicacion: null,
+        });
+        this.errorPublicacion.set(null);
+    }
+
+    guardarPublicacion(): void {
+        if (this.formPublicacion.invalid) {
+            this.formPublicacion.markAllAsTouched();
+            return;
+        }
+
+        this.guardandoPublicacion.set(true);
+        this.errorPublicacion.set(null);
+        this.mensajeExitoPublicacion.set(null);
+
+        const v = this.formPublicacion.getRawValue();
+        const payload = {
+            tipo: (v.tipo ?? 'producto') as 'producto' | 'servicio',
+            nombre: v.nombre?.trim() ?? '',
+            descripcion: v.descripcion?.trim() || null,
+            precio: v.precio !== null && v.precio !== undefined && (v.precio as any) !== ''
+                ? Number(v.precio)
+                : null,
+            id_categoria_publicacion: v.id_categoria_publicacion
+                ? Number(v.id_categoria_publicacion)
+                : null,
+        };
+
+        this.publicacionesService.crear(payload).subscribe({
+            next: () => {
+                this.guardandoPublicacion.set(false);
+                this.mensajeExitoPublicacion.set('La publicación ha sido enviada a revisión.');
+                this.mostrarFormPublicacion.set(false);
+                this.formPublicacion.reset({
+                    tipo: 'producto',
+                    nombre: '',
+                    descripcion: '',
+                    precio: null,
+                    id_categoria_publicacion: null,
+                });
+                this.cargarPublicaciones();
+            },
+            error: (err: HttpErrorResponse) => {
+                this.guardandoPublicacion.set(false);
+                this.errorPublicacion.set(
+                    err.error?.message ?? 'No fue posible registrar la publicación. Intente de nuevo.'
+                );
+            },
+        });
     }
 
     // ─── HU-14: Políticas de Publicación ───────────────────────────────────────
