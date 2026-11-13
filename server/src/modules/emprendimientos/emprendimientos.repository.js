@@ -3,12 +3,33 @@
 const pool = require('../../database/pool');
 
 /**
- * Retorna la lista de emprendimientos en estado 'publicado'.
+ * Retorna la lista de emprendimientos en estado 'publicado' (HU-08 / HU-12).
+ * Permite filtrar opcionalmente por término de búsqueda (q) y categoría comercial.
+ * Utiliza consultas parametrizadas para neutralizar cualquier inyección SQL.
  *
+ * @param {{ q?: string, categoria?: number|string }} [filtros={}]
  * @returns {Promise<Array>}
  */
-async function obtenerEmprendimientosPublicados() {
-    const [rows] = await pool.execute(`
+async function obtenerEmprendimientosPublicados(filtros = {}) {
+    const { q, categoria } = filtros;
+    const condiciones = ["e.estado = 'publicado'"];
+    const params = [];
+
+    if (q && typeof q === 'string' && q.trim().length > 0) {
+        condiciones.push("e.nombre LIKE CONCAT('%', ?, '%')");
+        params.push(q.trim());
+    }
+
+    if (categoria !== undefined && categoria !== null && categoria !== '') {
+        const idCat = Number(categoria);
+        if (Number.isInteger(idCat) && idCat > 0) {
+            condiciones.push("e.id_categoria_emprendimiento = ?");
+            params.push(idCat);
+        }
+    }
+
+    const whereClause = condiciones.join(' AND ');
+    const query = `
         SELECT
             e.id_emprendimiento AS id,
             e.nombre,
@@ -18,10 +39,11 @@ async function obtenerEmprendimientosPublicados() {
         FROM emprendimientos e
         LEFT JOIN categorias_emprendimientos ce
             ON ce.id_categoria_emprendimiento = e.id_categoria_emprendimiento
-        WHERE e.estado = 'publicado'
+        WHERE ${whereClause}
         ORDER BY e.nombre ASC
-    `);
+    `;
 
+    const [rows] = await pool.execute(query, params);
     return rows;
 }
 

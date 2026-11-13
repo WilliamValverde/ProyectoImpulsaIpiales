@@ -145,12 +145,14 @@ async function validarYNormalizarDatos(datos = {}) {
 }
 
 /**
- * Retorna la lista de emprendimientos en estado 'publicado' para el catálogo (HU-08).
+ * Retorna la lista de emprendimientos en estado 'publicado' para el catálogo (HU-08 / HU-12).
+ * Permite filtrar opcionalmente por término de búsqueda (q) y categoría comercial.
  *
+ * @param {{ q?: string, categoria?: number|string }} [filtros={}]
  * @returns {Promise<Array>}
  */
-async function obtenerEmprendimientosPublicados() {
-    return emprendimientosRepository.obtenerEmprendimientosPublicados();
+async function obtenerEmprendimientosPublicados(filtros = {}) {
+    return emprendimientosRepository.obtenerEmprendimientosPublicados(filtros);
 }
 
 /**

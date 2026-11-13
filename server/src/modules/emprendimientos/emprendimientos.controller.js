@@ -70,12 +70,17 @@ async function actualizar(req, res, next) {
 
 /**
  * GET /api/v1/emprendimientos
- * Retorna la lista de emprendimientos en estado 'publicado' para el catálogo público (HU-08).
- * - 200 OK → lista de emprendimientos
+ * Retorna la lista de emprendimientos en estado 'publicado' para el catálogo público (HU-08 / HU-12).
+ * Acepta filtros opcionales por query params (?q=busqueda&categoria=id).
+ * - 200 OK → lista de emprendimientos filtrados
  */
 async function listarPublicados(req, res, next) {
     try {
-        const emprendimientos = await emprendimientosService.obtenerEmprendimientosPublicados();
+        const { q, categoria } = req.query;
+        const emprendimientos = await emprendimientosService.obtenerEmprendimientosPublicados({
+            q,
+            categoria,
+        });
         res.status(200).json({
             data: emprendimientos,
         });
