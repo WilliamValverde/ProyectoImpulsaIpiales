@@ -126,6 +126,15 @@
                 Sitio web
               </a>
             }
+
+            <button
+              type="button"
+              class="btn-reportar-perfil"
+              (click)="abrirReporteEmprendimiento(emp)"
+              title="Reportar este negocio ante los administradores"
+            >
+              <span aria-hidden="true">🚩</span> Reportar perfil
+            </button>
           </div>
         </div>
       </div>
@@ -189,6 +198,15 @@
                   <span class="publicacion-precio">
                     {{ formatearPrecio(item.precio) }}
                   </span>
+                  <button
+                    type="button"
+                    class="btn-reportar-item"
+                    (click)="abrirReportePublicacion(item)"
+                    title="Reportar esta publicación ante moderación"
+                    aria-label="Reportar publicación"
+                  >
+                    <span aria-hidden="true">🚩</span> Reportar
+                  </button>
                 </div>
               </div>
             </article>
@@ -197,5 +215,14 @@
       }
     </section>
   }
+
+  <app-reporte-modal
+    [isOpen]="modalReporteAbierto()"
+    [idEmprendimiento]="reporteTarget()?.idEmprendimiento"
+    [idProducto]="reporteTarget()?.idProducto"
+    [nombreObjetivo]="reporteTarget()?.nombre || ''"
+    [tipoObjetivo]="reporteTarget()?.tipo || 'negocio'"
+    (cerrar)="cerrarModalReporte()"
+  />
 </div>
 
