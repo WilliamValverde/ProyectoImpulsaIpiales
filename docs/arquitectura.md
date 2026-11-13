@@ -82,15 +82,22 @@ client/src/app/
     │           ├── registro-page.ts
     │           ├── registro-page.html
     │           └── registro-page.css
-    ├── catalog/                     # [CONSTRUIDO - HU-08, HU-09, BASE PARA HU-12]
+    ├── catalog/                     # [CONSTRUIDO - HU-08, HU-09, HU-12, HU-15]
+    │   ├── components/
+    │   │   └── reporte-modal/                 # Componente modal standalone para radicar reportes públicos (HU-15)
+    │   │       ├── reporte-modal.ts
+    │   │       ├── reporte-modal.html
+    │   │       └── reporte-modal.css
     │   ├── data-access/
     │   │   ├── categorias-api.service.ts      # Cliente HTTP hacia /api/v1/categorias/* (reutilizable en HU-03, HU-05 y filtros)
-    │   │   └── emprendimientos-api.service.ts # Cliente HTTP hacia /api/v1/emprendimientos (HU-08, HU-09)
+    │   │   ├── emprendimientos-api.service.ts # Cliente HTTP hacia /api/v1/emprendimientos (HU-08, HU-09, HU-12)
+    │   │   └── reportes-api.service.ts        # Cliente HTTP hacia /api/v1/reportes (HU-15)
     │   ├── models/
     │   │   ├── categoria.model.ts             # Interfaz de datos de categorías
-    │   │   ├── emprendimiento-publico.model.ts # Interfaz de datos públicos de emprendimientos (HU-08)
+    │   │   ├── emprendimiento-publico.model.ts # Interfaz de datos públicos de emprendimientos (HU-08, HU-12)
     │   │   ├── emprendimiento-detalle.model.ts # Interfaz detallada del perfil comercial (HU-09)
-    │   │   └── publicacion-catalogo.model.ts  # Interfaz de productos/servicios para catálogo público (HU-09)
+    │   │   ├── publicacion-catalogo.model.ts  # Interfaz de productos/servicios para catálogo público (HU-09)
+    │   │   └── reporte.model.ts               # Modelo, DTOs y opciones para reportar contenido (HU-15)
     │   └── pages/
     │       ├── catalogo-page/                 # Vista standalone con cuadrícula de emprendimientos publicados (HU-08)
     │       │   ├── catalogo-page.ts
@@ -197,7 +204,11 @@ server/src/
     │   ├── emprendimientos.routes.js      # Rutas protegidas (authenticate) y ruta pública del catálogo
     │   └── emprendimientos.service.js     # Validaciones, ER_DUP_ENTRY y filtros de estado='publicado'
     ├── publicaciones/               # [RESERVADO] Próximo incremento: productos y servicios (HU-05, HU-06, HU-07)
-    ├── reportes/                    # [RESERVADO] Próximo incremento: reporte público ciudadano (HU-15)
+    ├── reportes/                    # [CONSTRUIDO - HU-15] Módulo de reporte público ciudadano
+    │   ├── reportes.controller.js   # Controlador HTTP POST / para radicar reportes
+    │   ├── reportes.repository.js   # Inserción con estado 'pendiente' y verificación de existencia
+    │   ├── reportes.routes.js       # Ruta pública con limitador de tasa estricto (5 req/15 min)
+    │   └── reportes.service.js      # Validación de objetivo único (chk_reportes_un_objetivo) y motivo ENUM
     └── estadisticas/                # [RESERVADO] Próximo incremento: visualizaciones y métricas (HU-17, HU-18)
 ```
 
@@ -260,6 +271,7 @@ Todos los endpoints responden en formato JSON y siguen códigos semánticos est�
 | **Moderación** | `GET`   | `/api/v1/moderacion/historial`           | Exclusivo `administrador`                   | HU-16         | Historial de auditoría de las acciones registradas en `acciones_moderacion` (`200`, `401`, `403`).                                |
 | **Moderación** | `POST`  | `/api/v1/moderacion/acciones`            | Exclusivo `administrador`                   | HU-16 / CP-15 | Aplica decisión transaccional (`aprobar`, `rechazar`, `ocultar`, `restablecer`, `retirar`) y audita (`201`, `400`, `401`, `403`). |
 | **Moderación** | `PATCH` | `/api/v1/moderacion/reportes/:id/estado` | Exclusivo `administrador`                   | HU-16         | Modifica estado de un reporte a `en_revision`, `resuelto` o `descartado` con notas (`200`, `400`, `401`, `403`, `404`).           |
+| **Reportes**   | `POST`  | `/api/v1/reportes`                       | Público (Rate limit: 5 req/15m)             | HU-15 / CP-13 | Registra un reporte anónimo o de usuario autenticado sobre un negocio o publicación con motivo y descripción (`201`, `400`, `404`, `429`). |
 | **Emprendimientos** | `POST`  | `/api/v1/emprendimientos`               | Autenticado (`Bearer`) — solo `emprendedor` | HU-03         | Registra el perfil del negocio del usuario; estado inicial forzado a `pendiente_revision` (`201`, `400`, `409`).                 |
 | **Emprendimientos** | `GET`   | `/api/v1/emprendimientos/mi-perfil`     | Autenticado (`Bearer`) — solo `emprendedor` | HU-03 / HU-04 | Consulta el perfil comercial del usuario autenticado cruzado con su categoría (`200`, `401`, `404`).                             |
 | **Emprendimientos** | `PUT`   | `/api/v1/emprendimientos/mi-perfil`     | Autenticado (`Bearer`) — solo `emprendedor` | HU-04 / CP-20 | Actualiza el perfil comercial propio y fuerza el estado a `pendiente_revision` para re-moderación (`200`, `400`, `401`, `404`).  |
@@ -389,9 +401,9 @@ A la fecha, las siguientes capacidades se encuentran completamente implementadas
 | **HU-08 (Consultar emprendimientos)** | Endpoint público `GET /api/v1/emprendimientos` con filtro estricto por `estado = 'publicado'`, componentes y modelos en Angular (`EmprendimientosApiService`, `CatalogoPageComponent`), cuadrícula responsive de tarjetas, estados de carga y mensaje amigable de vacío. | **Completado y Verificado** (CP-20)        |
 | **HU-09 (Catálogo de emprendimiento)** | Endpoints públicos `GET /api/v1/emprendimientos/:id` y `GET /api/v1/emprendimientos/:id/publicaciones`, validación 404 para negocios inexistentes o no publicados, filtro `estado = 'publicado'`, servicio Angular `EmprendimientosApiService`, modelos `EmprendimientoDetalle` y `PublicacionCatalogo`, vista standalone `EmprendimientoDetallePageComponent` con ruta `/catalogo/:id`, encabezado de datos comerciales con enlaces de contacto directo (WhatsApp, redes, email, teléfono) y cuadrícula de productos y servicios. | **Completado y Verificado** (CP-20) |
 | **HU-12 (Buscar emprendimientos)** | Endpoint público `GET /api/v1/emprendimientos?q=&categoria=` con parametrización estricta y filtro permanente `estado = 'publicado'`, extensión de `EmprendimientosApiService.getEmprendimientos()`, integración de `CategoriasApiService.getCategoriasEmprendimientos()`, barra reactiva de búsqueda con debounce de 300ms, selector de categorías activas, botón de restablecimiento y mensaje adaptativo ante búsquedas sin resultados. | **Completado y Verificado** (CP-21, CP-22) |
+| **HU-15 (Reportar contenido)** | Módulo de reportes backend con endpoint público `POST /api/v1/reportes`, rate limiting estricto (5 req/15 min), validación de objetivo exclusivo ('chk_reportes_un_objetivo') y catálogo ENUM de motivos. Componente modal standalone `ReporteModalComponent` en Angular integrado en el encabezado del negocio y tarjetas de ofertas en `/catalogo/:id`. | **Completado y Verificado** (CP-13) |
 | **Vista `/panel`**           | Componente adaptativo que muestra gestión comercial y políticas para el emprendedor, y supervisión con enlace directo a moderación sin políticas para el administrador.                                                                                                 | **Completado y Verificado**                       |
 
 ### Próximos incrementos planificados:
-- **HU-15:** Formulario público para que visitantes reporten perfiles o publicaciones sospechosas (`reportes/`).
 - **HU-17 / HU-18:** Registro de visualizaciones deduplicadas y tablero de estadísticas comerciales (`estadisticas/`).
 - **HU-19:** Landing page institucional de presentación (`home/`).

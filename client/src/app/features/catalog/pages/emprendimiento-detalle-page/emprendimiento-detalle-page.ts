@@ -6,11 +6,19 @@ import { finalize, forkJoin } from 'rxjs';
 import { EmprendimientosApiService } from '../../data-access/emprendimientos-api.service';
 import { EmprendimientoDetalle } from '../../models/emprendimiento-detalle.model';
 import { PublicacionCatalogo } from '../../models/publicacion-catalogo.model';
+import { ReporteModalComponent } from '../../components/reporte-modal/reporte-modal';
+
+interface ReporteTarget {
+  idEmprendimiento?: number;
+  idProducto?: number;
+  nombre: string;
+  tipo: 'negocio' | 'producto' | 'servicio';
+}
 
 @Component({
   selector: 'app-emprendimiento-detalle-page',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, ReporteModalComponent],
   templateUrl: './emprendimiento-detalle-page.html',
   styleUrl: './emprendimiento-detalle-page.css',
 })
@@ -24,6 +32,9 @@ export class EmprendimientoDetallePageComponent implements OnInit {
   readonly cargando = signal<boolean>(true);
   readonly error = signal<string | null>(null);
   readonly idParam = signal<number | null>(null);
+
+  readonly modalReporteAbierto = signal<boolean>(false);
+  readonly reporteTarget = signal<ReporteTarget | null>(null);
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
@@ -99,6 +110,29 @@ export class EmprendimientoDetallePageComponent implements OnInit {
       currency: 'COP',
       maximumFractionDigits: 0,
     }).format(num);
+  }
+
+  abrirReporteEmprendimiento(emp: EmprendimientoDetalle): void {
+    this.reporteTarget.set({
+      idEmprendimiento: emp.id,
+      nombre: emp.nombre,
+      tipo: 'negocio',
+    });
+    this.modalReporteAbierto.set(true);
+  }
+
+  abrirReportePublicacion(pub: PublicacionCatalogo): void {
+    this.reporteTarget.set({
+      idProducto: pub.id,
+      nombre: pub.nombre,
+      tipo: pub.tipo,
+    });
+    this.modalReporteAbierto.set(true);
+  }
+
+  cerrarModalReporte(): void {
+    this.modalReporteAbierto.set(false);
+    this.reporteTarget.set(null);
   }
 }
 
