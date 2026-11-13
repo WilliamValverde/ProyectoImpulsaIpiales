@@ -84,9 +84,51 @@ async function listarPublicados(req, res, next) {
     }
 }
 
+/**
+ * GET /api/v1/emprendimientos/:id
+ * Retorna el perfil público detallado de un emprendimiento publicado (HU-09).
+ * - 200 OK → datos comerciales del negocio
+ * - 404 Not Found → emprendimiento inexistente o no publicado
+ */
+async function obtenerDetallePublico(req, res, next) {
+    try {
+        const emprendimiento = await emprendimientosService.obtenerEmprendimientoPublicadoPorId(req.params.id);
+        res.status(200).json({
+            data: emprendimiento,
+        });
+    } catch (error) {
+        if (error.status === 404) {
+            return res.status(404).json({ message: error.message });
+        }
+        next(error);
+    }
+}
+
+/**
+ * GET /api/v1/emprendimientos/:id/publicaciones
+ * Retorna la lista de publicaciones (productos/servicios) en estado 'publicado' del negocio (HU-09).
+ * - 200 OK → lista de publicaciones aprobadas
+ * - 404 Not Found → emprendimiento inexistente o no publicado
+ */
+async function listarPublicaciones(req, res, next) {
+    try {
+        const publicaciones = await emprendimientosService.obtenerPublicacionesPorEmprendimiento(req.params.id);
+        res.status(200).json({
+            data: publicaciones,
+        });
+    } catch (error) {
+        if (error.status === 404) {
+            return res.status(404).json({ message: error.message });
+        }
+        next(error);
+    }
+}
+
 module.exports = {
     obtenerMiPerfil,
     crear,
     actualizar,
     listarPublicados,
+    obtenerDetallePublico,
+    listarPublicaciones,
 };

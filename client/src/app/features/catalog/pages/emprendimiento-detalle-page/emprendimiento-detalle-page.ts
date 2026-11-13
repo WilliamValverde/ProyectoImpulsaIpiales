@@ -1,0 +1,104 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize, forkJoin } from 'rxjs';
+
+import { EmprendimientosApiService } from '../../data-access/emprendimientos-api.service';
+import { EmprendimientoDetalle } from '../../models/emprendimiento-detalle.model';
+import { PublicacionCatalogo } from '../../models/publicacion-catalogo.model';
+
+@Component({
+  selector: 'app-emprendimiento-detalle-page',
+  standalone: true,
+  imports: [CommonModule, RouterLink],
+  templateUrl: './emprendimiento-detalle-page.html',
+  styleUrl: './emprendimiento-detalle-page.css',
+})
+export class EmprendimientoDetallePageComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly emprendimientosApi = inject(EmprendimientosApiService);
+
+  readonly emprendimiento = signal<EmprendimientoDetalle | null>(null);
+  readonly publicaciones = signal<PublicacionCatalogo[]>([]);
+  readonly cargando = signal<boolean>(true);
+  readonly error = signal<string | null>(null);
+  readonly idParam = signal<number | null>(null);
+
+  ngOnInit(): void {
+    this.route.paramMap.subscribe((params) => {
+      const idRaw = params.get('id');
+      const id = Number(idRaw);
+
+      if (!idRaw || isNaN(id) || id <= 0) {
+        this.error.set('El identificador del emprendimiento no es válido.');
+        this.cargando.set(false);
+        return;
+      }
+
+      this.idParam.set(id);
+      this.cargarDetalle(id);
+    });
+  }
+
+  cargarDetalle(id: number): void {
+    this.cargando.set(true);
+    this.error.set(null);
+
+    forkJoin({
+      emprendimiento: this.emprendimientosApi.getEmprendimientoById(id),
+      publicaciones: this.emprendimientosApi.getPublicacionesByEmprendimientoId(id),
+    })
+      .pipe(
+        finalize(() => {
+          this.cargando.set(false);
+        })
+      )
+      .subscribe({
+        next: ({ emprendimiento, publicaciones }) => {
+          this.emprendimiento.set(emprendimiento);
+          this.publicaciones.set(publicaciones);
+        },
+        error: (err) => {
+          console.error('Error al cargar detalle del emprendimiento:', err);
+          if (err.status === 404) {
+            this.error.set('El emprendimiento solicitado no existe o no se encuentra publicado.');
+          } else {
+            this.error.set(
+              'No fue posible cargar la información del negocio en este momento. Por favor, intenta de nuevo.'
+            );
+          }
+        },
+      });
+  }
+
+  reintentar(): void {
+    const id = this.idParam();
+    if (id) {
+      this.cargarDetalle(id);
+    } else {
+      this.router.navigate(['/catalogo']);
+    }
+  }
+
+  limpiarNumeroWhatsApp(numero: string | null | undefined): string {
+    if (!numero) return '';
+    return numero.replace(/\D/g, '');
+  }
+
+  formatearPrecio(precio: number | string | null | undefined): string {
+    if (precio === null || precio === undefined || precio === '') {
+      return 'Consultar precio';
+    }
+    const num = Number(precio);
+    if (isNaN(num)) {
+      return 'Consultar precio';
+    }
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      maximumFractionDigits: 0,
+    }).format(num);
+  }
+}
+

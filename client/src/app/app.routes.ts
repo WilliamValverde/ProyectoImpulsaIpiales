@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { CatalogoPageComponent } from './features/catalog/pages/catalogo-page/catalogo-page';
+import { EmprendimientoDetallePageComponent } from './features/catalog/pages/emprendimiento-detalle-page/emprendimiento-detalle-page';
 import { RegistroPageComponent } from './features/auth/pages/registro-page/registro-page';
 import { LoginPageComponent } from './features/auth/pages/login-page/login-page';
 import { PanelPageComponent } from './features/dashboard/pages/panel-page/panel-page';
@@ -17,6 +18,10 @@ export const routes: Routes = [
     {
         path: 'catalogo',
         component: CatalogoPageComponent,
+    },
+    {
+        path: 'catalogo/:id',
+        component: EmprendimientoDetallePageComponent,
     },
     {
         path: 'registro',

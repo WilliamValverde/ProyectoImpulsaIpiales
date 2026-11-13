@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { EmprendimientoPublico } from '../../models/emprendimiento-publico.model';
@@ -8,7 +9,7 @@ import { EmprendimientosApiService } from '../../data-access/emprendimientos-api
 @Component({
   selector: 'app-catalogo-page',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   templateUrl: './catalogo-page.html',
   styleUrl: './catalogo-page.css',
 })

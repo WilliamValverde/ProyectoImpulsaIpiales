@@ -1,0 +1,201 @@
+<div class="detalle-container">
+  <nav class="navegacion-superior" aria-label="Navegación secundaria">
+    <a routerLink="/catalogo" class="btn-volver">
+      <span aria-hidden="true">&larr;</span> Volver al catálogo
+    </a>
+  </nav>
+
+  @if (cargando()) {
+    <div class="estado-contenedor" role="status" aria-live="polite">
+      <div class="spinner"></div>
+      <p class="estado-texto">Cargando información del emprendimiento...</p>
+    </div>
+  } @else if (error()) {
+    <div class="alerta-error" role="alert">
+      <h2>No se pudo cargar el emprendimiento</h2>
+      <p>{{ error() }}</p>
+      <div class="acciones-error">
+        <button type="button" class="btn-reintentar" (click)="reintentar()">
+          Reintentar
+        </button>
+        <a routerLink="/catalogo" class="btn-secundario">
+          Explorar otros emprendimientos
+        </a>
+      </div>
+    </div>
+  } @else if (emprendimiento(); as emp) {
+    <!-- Encabezado del negocio -->
+    <header class="perfil-negocio-header">
+      <div class="perfil-cabecera">
+        <div class="perfil-imagen-wrapper">
+          @if (emp.imagen_url) {
+            <img
+              [src]="emp.imagen_url"
+              [alt]="emp.nombre"
+              class="perfil-imagen"
+            />
+          } @else {
+            <div class="perfil-placeholder">
+              <span class="placeholder-icono" aria-hidden="true">🏢</span>
+            </div>
+          }
+        </div>
+
+        <div class="perfil-info-principal">
+          <div class="titulo-con-categoria">
+            <h1 class="negocio-nombre">{{ emp.nombre }}</h1>
+            @if (emp.categoria) {
+              <span class="badge-categoria">{{ emp.categoria }}</span>
+            }
+          </div>
+
+          <p class="negocio-descripcion">
+            {{ emp.descripcion || 'Sin descripción comercial disponible.' }}
+          </p>
+
+          <!-- Datos de contacto y ubicación -->
+          <div class="contactos-lista">
+            @if (emp.direccion) {
+              <div class="contacto-item">
+                <span class="contacto-icono" aria-hidden="true">📍</span>
+                <span>{{ emp.direccion }}</span>
+              </div>
+            }
+
+            @if (emp.telefono) {
+              <div class="contacto-item">
+                <span class="contacto-icono" aria-hidden="true">📞</span>
+                <a [href]="'tel:' + emp.telefono" class="enlace-contacto">
+                  {{ emp.telefono }}
+                </a>
+              </div>
+            }
+
+            @if (emp.correo_contacto) {
+              <div class="contacto-item">
+                <span class="contacto-icono" aria-hidden="true">✉️</span>
+                <a [href]="'mailto:' + emp.correo_contacto" class="enlace-contacto">
+                  {{ emp.correo_contacto }}
+                </a>
+              </div>
+            }
+          </div>
+
+          <!-- Acciones de contacto directo y redes -->
+          <div class="acciones-contacto">
+            @if (emp.whatsapp) {
+              <a
+                [href]="'https://wa.me/' + limpiarNumeroWhatsApp(emp.whatsapp)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-whatsapp"
+              >
+                <span aria-hidden="true">💬</span> Contactar por WhatsApp
+              </a>
+            }
+
+            @if (emp.instagram_url) {
+              <a
+                [href]="emp.instagram_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-red btn-instagram"
+              >
+                Instagram
+              </a>
+            }
+
+            @if (emp.facebook_url) {
+              <a
+                [href]="emp.facebook_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-red btn-facebook"
+              >
+                Facebook
+              </a>
+            }
+
+            @if (emp.sitio_web_url) {
+              <a
+                [href]="emp.sitio_web_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-red btn-web"
+              >
+                Sitio web
+              </a>
+            }
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Catálogo de productos y servicios -->
+    <section class="catalogo-productos-seccion" aria-labelledby="titulo-catalogo">
+      <div class="seccion-barra-titulo">
+        <h2 id="titulo-catalogo">Productos y Servicios</h2>
+        <span class="contador-publicaciones">
+          {{ publicaciones().length }} {{ publicaciones().length === 1 ? 'publicación' : 'publicaciones' }}
+        </span>
+      </div>
+
+      @if (publicaciones().length === 0) {
+        <div class="estado-sin-publicaciones">
+          <span class="icono-vacio" aria-hidden="true">📦</span>
+          <h3>Sin ofertas publicadas</h3>
+          <p>
+            Este emprendimiento aún no tiene productos o servicios disponibles en el catálogo.
+          </p>
+        </div>
+      } @else {
+        <div class="grid-publicaciones">
+          @for (item of publicaciones(); track item.id) {
+            <article class="tarjeta-publicacion">
+              <div class="publicacion-imagen-wrapper">
+                @if (item.imagen_url) {
+                  <img
+                    [src]="item.imagen_url"
+                    [alt]="item.nombre"
+                    class="publicacion-imagen"
+                    loading="lazy"
+                  />
+                } @else {
+                  <div class="publicacion-placeholder">
+                    <span class="placeholder-icono" aria-hidden="true">
+                      {{ item.tipo === 'servicio' ? '🛠️' : '🛍️' }}
+                    </span>
+                  </div>
+                }
+                <div class="badges-superpuestos">
+                  <span
+                    class="badge-tipo"
+                    [ngClass]="item.tipo === 'servicio' ? 'badge-servicio' : 'badge-producto'"
+                  >
+                    {{ item.tipo === 'servicio' ? 'Servicio' : 'Producto' }}
+                  </span>
+                  @if (item.nombre_categoria) {
+                    <span class="badge-cat-pub">{{ item.nombre_categoria }}</span>
+                  }
+                </div>
+              </div>
+
+              <div class="publicacion-cuerpo">
+                <h3 class="publicacion-nombre">{{ item.nombre }}</h3>
+                <p class="publicacion-descripcion">
+                  {{ item.descripcion || 'Sin descripción detallada.' }}
+                </p>
+                <div class="publicacion-pie">
+                  <span class="publicacion-precio">
+                    {{ formatearPrecio(item.precio) }}
+                  </span>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>
+

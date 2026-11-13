@@ -82,18 +82,24 @@ client/src/app/
     │           ├── registro-page.ts
     │           ├── registro-page.html
     │           └── registro-page.css
-    ├── catalog/                     # [CONSTRUIDO - HU-08, BASE PARA HU-09, HU-12]
+    ├── catalog/                     # [CONSTRUIDO - HU-08, HU-09, BASE PARA HU-12]
     │   ├── data-access/
     │   │   ├── categorias-api.service.ts      # Cliente HTTP hacia /api/v1/categorias/* (reutilizable en HU-03, HU-05 y filtros)
-    │   │   └── emprendimientos-api.service.ts # Cliente HTTP hacia /api/v1/emprendimientos (HU-08)
+    │   │   └── emprendimientos-api.service.ts # Cliente HTTP hacia /api/v1/emprendimientos (HU-08, HU-09)
     │   ├── models/
     │   │   ├── categoria.model.ts             # Interfaz de datos de categorías
-    │   │   └── emprendimiento-publico.model.ts # Interfaz de datos públicos de emprendimientos (HU-08)
+    │   │   ├── emprendimiento-publico.model.ts # Interfaz de datos públicos de emprendimientos (HU-08)
+    │   │   ├── emprendimiento-detalle.model.ts # Interfaz detallada del perfil comercial (HU-09)
+    │   │   └── publicacion-catalogo.model.ts  # Interfaz de productos/servicios para catálogo público (HU-09)
     │   └── pages/
     │       ├── catalogo-page/                 # Vista standalone con cuadrícula de emprendimientos publicados (HU-08)
     │       │   ├── catalogo-page.ts
     │       │   ├── catalogo-page.html
     │       │   └── catalogo-page.css
+    │       ├── emprendimiento-detalle-page/   # Vista standalone de detalle de negocio y sus ofertas públicas (HU-09)
+    │       │   ├── emprendimiento-detalle-page.ts
+    │       │   ├── emprendimiento-detalle-page.html
+    │       │   └── emprendimiento-detalle-page.css
     │       └── categorias-page/               # Vista inicial de prueba de conectividad de categorías
     │           ├── categorias-page.ts
     │           └── categorias-page.html
@@ -234,6 +240,8 @@ Todos los endpoints responden en formato JSON y siguen códigos semánticos est�
 | **Categorías** | `GET`   | `/api/v1/categorias/emprendimientos`     | Público                                     | Catálogo      | Lista las categorías activas para emprendimientos (`200`).                                                                        |
 | **Categorías** | `GET`   | `/api/v1/categorias/publicaciones`       | Público                                     | Catálogo      | Lista las categorías activas para productos/servicios (`200`).                                                                    |
 | **Emprendimientos** | `GET`   | `/api/v1/emprendimientos`                | Público                                     | HU-08         | Retorna la lista de emprendimientos en estado publicado (`200`).                                                                  |
+| **Emprendimientos** | `GET`   | `/api/v1/emprendimientos/:id`            | Público                                     | HU-09         | Retorna los datos comerciales y de contacto de un emprendimiento publicado (`200`, `404`).                                         |
+| **Emprendimientos** | `GET`   | `/api/v1/emprendimientos/:id/publicaciones` | Público                                  | HU-09 / CP-20 | Retorna los productos y servicios en estado 'publicado' del emprendimiento (`200`, `404`).                                         |
 | **Auth**       | `POST`  | `/api/v1/auth/registro`                  | Público (Rate limit: 20 req/15m)            | HU-01         | Registra un nuevo emprendedor con hash `scrypt` (`201`, `400`, `409`).                                                            |
 | **Auth**       | `POST`  | `/api/v1/auth/login`                     | Público (Rate limit: 10 req/15m)            | HU-02         | Autenticación con contraseña; emite JWT o solicita MFA si aplica (`200`, `401`, `429`).                                           |
 | **Auth**       | `GET`   | `/api/v1/auth/perfil`                    | Autenticado (`Bearer`)                      | HU-02         | Devuelve los datos de la cuenta en sesión (`200`, `401`).                                                                         |
@@ -379,10 +387,11 @@ A la fecha, las siguientes capacidades se encuentran completamente implementadas
 | **HU-06 (Editar publicaciones)** | Endpoint `PUT /api/v1/publicaciones/:id` con verificación estricta de propiedad mediante `JOIN` con `emprendimientos` por `id_usuario` (`RNF-02`), restablecimiento de estado a `pendiente_revision`, modo edición reactivo con prellenado de datos y formato visual de precio en `/panel`. | **Completado y Verificado** (CP-25, CP-26) |
 | **HU-07 (Retirar publicaciones)** | Endpoint `PATCH /api/v1/publicaciones/:id/retirar` con verificación de pertenencia (`RNF-02`) y retiro lógico (`UPDATE ... SET estado = 'retirado'`) conservando integridad referencial e historial de auditoría. Botón "Retirar" con confirmación interactiva en `/panel` y exclusión de acciones sobre ítems retirados. | **Completado y Verificado** (CP-27, CP-28) |
 | **HU-08 (Consultar emprendimientos)** | Endpoint público `GET /api/v1/emprendimientos` con filtro estricto por `estado = 'publicado'`, componentes y modelos en Angular (`EmprendimientosApiService`, `CatalogoPageComponent`), cuadrícula responsive de tarjetas, estados de carga y mensaje amigable de vacío. | **Completado y Verificado** (CP-20)        |
+| **HU-09 (Catálogo de emprendimiento)** | Endpoints públicos `GET /api/v1/emprendimientos/:id` y `GET /api/v1/emprendimientos/:id/publicaciones`, validación 404 para negocios inexistentes o no publicados, filtro `estado = 'publicado'`, servicio Angular `EmprendimientosApiService`, modelos `EmprendimientoDetalle` y `PublicacionCatalogo`, vista standalone `EmprendimientoDetallePageComponent` con ruta `/catalogo/:id`, encabezado de datos comerciales con enlaces de contacto directo (WhatsApp, redes, email, teléfono) y cuadrícula de productos y servicios. | **Completado y Verificado** (CP-20) |
 | **Vista `/panel`**           | Componente adaptativo que muestra gestión comercial y políticas para el emprendedor, y supervisión con enlace directo a moderación sin políticas para el administrador.                                                                                                 | **Completado y Verificado**                       |
 
 ### Próximos incrementos planificados:
-- **HU-09 / HU-12:** Buscador por texto, filtros por categoría y vista de detalle de publicaciones/emprendimientos en `features/catalog/` (reutilizando `categorias-api.service.ts`).
+- **HU-12:** Buscador por texto y filtros por categoría en `features/catalog/` (reutilizando `categorias-api.service.ts`).
 - **HU-15:** Formulario público para que visitantes reporten perfiles o publicaciones sospechosas (`reportes/`).
 - **HU-17 / HU-18:** Registro de visualizaciones deduplicadas y tablero de estadísticas comerciales (`estadisticas/`).
 - **HU-19:** Landing page institucional de presentación (`home/`).
