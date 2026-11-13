@@ -127,8 +127,152 @@ async function listarMisPublicaciones(idUsuario) {
     return publicacionesRepository.listarPorEmprendimiento(emprendimiento.id_emprendimiento);
 }
 
+/**
+ * Actualiza una publicación del emprendedor autenticado (HU-06).
+ * - Verifica que la publicación existe (404) y pertenece al usuario (403).
+ * - Valida tipo, nombre, precio y categoría.
+ * - Fuerza estado = 'pendiente_revision' para re-moderación (RF-07).
+ *
+ * @param {number|string} idUsuario
+ * @param {number|string} idPublicacion
+ * @param {object} payload
+ * @returns {Promise<object>}
+ */
+async function actualizarPublicacion(idUsuario, idPublicacion, payload = {}) {
+    // 1. Verificar que la publicación existe
+    const publicacion = await publicacionesRepository.obtenerPorId(idPublicacion);
+    if (!publicacion) {
+        const error = new Error('La publicación no existe.');
+        error.status = 404;
+        throw error;
+    }
+
+    // 2. Verificar que pertenece al usuario (RNF-02)
+    const pertenece = await publicacionesRepository.obtenerPorIdYUsuario(idPublicacion, idUsuario);
+    if (!pertenece) {
+        const error = new Error('No tiene permisos para editar esta publicación.');
+        error.status = 403;
+        throw error;
+    }
+
+    const {
+        tipo,
+        nombre: nombreRaw,
+        descripcion: descripcionRaw,
+        precio: precioRaw,
+        id_categoria_publicacion: idCategoriaRaw,
+    } = payload;
+
+    // 3. Validación de tipo
+    const tipoNormalizado = typeof tipo === 'string' ? tipo.trim().toLowerCase() : '';
+    if (!tipoNormalizado || !TIPOS_VALIDOS.includes(tipoNormalizado)) {
+        const error = new Error("El tipo de publicación es obligatorio y debe ser 'producto' o 'servicio'.");
+        error.status = 400;
+        throw error;
+    }
+
+    // 4. Validación de nombre
+    const nombre = typeof nombreRaw === 'string' ? nombreRaw.trim() : '';
+    if (!nombre || nombre.length < 3 || nombre.length > 150) {
+        const error = new Error('El nombre de la publicación es obligatorio y debe tener entre 3 y 150 caracteres.');
+        error.status = 400;
+        throw error;
+    }
+
+    // 5. Validación de precio
+    let precio = null;
+    if (precioRaw !== null && precioRaw !== undefined && precioRaw !== '') {
+        const precioNum = Number(precioRaw);
+        if (Number.isNaN(precioNum) || !Number.isFinite(precioNum) || precioNum < 0) {
+            const error = new Error('El precio no puede ser negativo y debe ser un valor numérico válido.');
+            error.status = 400;
+            throw error;
+        }
+        precio = precioNum;
+    }
+
+    // 6. Validación de categoría
+    let idCategoria = null;
+    if (idCategoriaRaw !== null && idCategoriaRaw !== undefined && idCategoriaRaw !== '') {
+        const idCatNum = Number(idCategoriaRaw);
+        if (!Number.isInteger(idCatNum) || idCatNum <= 0) {
+            const error = new Error('Debe seleccionar una categoría de publicación válida.');
+            error.status = 400;
+            throw error;
+        }
+        const categoriaActiva = await categoriasRepository.obtenerPublicacionPorId(idCatNum);
+        if (!categoriaActiva) {
+            const error = new Error('La categoría seleccionada no existe o no se encuentra activa.');
+            error.status = 400;
+            throw error;
+        }
+        idCategoria = idCatNum;
+    }
+
+    // 7. Normalización de descripción
+    const descripcion = typeof descripcionRaw === 'string' && descripcionRaw.trim().length > 0
+        ? descripcionRaw.trim()
+        : null;
+
+    // 8. Persistir actualización (fuerza estado = 'pendiente_revision')
+    await publicacionesRepository.actualizarPorUsuarioYId(idUsuario, idPublicacion, {
+        tipo: tipoNormalizado,
+        nombre,
+        descripcion,
+        precio,
+        id_categoria_publicacion: idCategoria,
+    });
+
+    return {
+        id_producto: Number(idPublicacion),
+        tipo: tipoNormalizado,
+        nombre,
+        descripcion,
+        precio,
+        id_categoria_publicacion: idCategoria,
+        estado: 'pendiente_revision',
+    };
+}
+
+/**
+ * Retira una publicación del emprendedor autenticado (HU-07).
+ * - Verifica que la publicación existe (404) y pertenece al usuario (403).
+ * - Soft delete: cambia estado a 'retirado' sin eliminación física.
+ *
+ * @param {number|string} idUsuario
+ * @param {number|string} idPublicacion
+ * @returns {Promise<{ message: string }>}
+ */
+async function retirarPublicacion(idUsuario, idPublicacion) {
+    // 1. Verificar que la publicación existe
+    const publicacion = await publicacionesRepository.obtenerPorId(idPublicacion);
+    if (!publicacion) {
+        const error = new Error('La publicación no existe.');
+        error.status = 404;
+        throw error;
+    }
+
+    // 2. Verificar que pertenece al usuario (RNF-02)
+    const pertenece = await publicacionesRepository.obtenerPorIdYUsuario(idPublicacion, idUsuario);
+    if (!pertenece) {
+        const error = new Error('No tiene permisos para retirar esta publicación.');
+        error.status = 403;
+        throw error;
+    }
+
+    // 3. Idempotente: si ya está retirada, responder sin re-actualizar
+    if (publicacion.estado === 'retirado') {
+        return { message: 'La publicación ya se encuentra retirada.' };
+    }
+
+    await publicacionesRepository.retirarPorUsuarioYId(idUsuario, idPublicacion);
+    return { message: 'Publicación retirada correctamente.' };
+}
+
 module.exports = {
     crearPublicacion,
+    actualizarPublicacion,
+    retirarPublicacion,
     listarMisPublicaciones,
 };
 

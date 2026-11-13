@@ -39,6 +39,8 @@ Verificar que el MVP funciona de punta a punta y que los controles de acceso, mo
 | CP-21 | Emprendedor edita su propio emprendimiento | Los cambios se persisten y el estado cambia automáticamente a `pendiente_revision` para re-moderación. Se ignora cualquier `id_usuario` manipulado desde el cliente. | HU-04/RNF-02 |
 | CP-22 | Creación de publicación propia | Se persiste el producto o servicio asociado al emprendimiento del usuario autenticado con estado `pendiente_revision` y se retorna `201 Created`. | HU-05/RF-07/RNF-02 |
 | CP-23 | Creación de publicación con precio negativo | El backend valida y rechaza la petición con `400 Bad Request` impidiendo guardar valores negativos en la base de datos. | HU-05 |
+| CP-25 | Emprendedor edita una publicación propia | Los datos modificados se persisten y el estado se restablece a `pendiente_revision` para re-moderación. | HU-06/RF-07 |
+| CP-26 | Intento de editar una publicación ajena o inexistente | La operación se rechaza con `403 Forbidden` (si pertenece a otro emprendimiento) o `404 Not Found` (si no existe), sin alterar datos ajenos. | HU-06/RNF-02 |
 
 Los códigos HTTP exactos se formalizarán en el contrato de la API. No devolver detalles internos, SQL, claves ni trazas al cliente en producción.
 
@@ -63,7 +65,7 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 - **Administrador de prueba:** `admin@impulsa.local` / Contraseña: `Admin1234` (`rol = 'administrador'`)
 - **Emprendedor de prueba:** `emprendedor.demo@impulsa.local` / Contraseña: `Emprendedor1234` (`rol = 'emprendedor'`)
 
-### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-03, HU-04, HU-05, HU-08, HU-13, HU-14 y HU-16)
+### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-03, HU-04, HU-05, HU-06, HU-08, HU-13, HU-14 y HU-16)
 
 | Caso | Endpoint / Flujo | Entrada de prueba | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|
@@ -83,3 +85,5 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 | **CP-21** | `PUT /api/v1/emprendimientos/mi-perfil` | Modificación de datos de emprendimiento propio | `200 OK`, cambios guardados y `estado` forzado a `pendiente_revision`. Se ignora cualquier `id_usuario` en body protegiendo contra manipulaciones ajenas | `200 OK`, cambios aplicados, estado restablecido a `pendiente_revision` y titularidad verificada con `req.user.id` | **Aprobado** |
 | **CP-22** | `POST /api/v1/publicaciones` | Emprendedor con negocio registrado envía tipo (`producto`/`servicio`), nombre válido, descripción y precio `>= 0` | `201 Created`, registro persistido en `productos_servicios` vinculado a `id_emprendimiento` propio con estado `pendiente_revision` | `201 Created`, publicación asociada a emprendimiento propio y encolada para moderación | **Aprobado** |
 | **CP-23** | `POST /api/v1/publicaciones` | Intento de enviar una publicación con precio negativo (ej. `precio: -500`) | `400 Bad Request` con mensaje informativo; la petición es rechazada sin modificar la base de datos | `400 Bad Request` (`El precio no puede ser negativo y debe ser un valor numérico válido.`) verificado | **Aprobado** |
+| **CP-25** | `PUT /api/v1/publicaciones/:id` | Modificación de nombre, precio o categoría de un ítem propio por emprendedor autenticado | `200 OK`, registro actualizado en BD con `estado = 'pendiente_revision'` para nueva revisión | `200 OK`, cambios persistidos y estado forzado a 'pendiente_revision' | **Aprobado** |
+| **CP-26** | `PUT /api/v1/publicaciones/:id` | Emprendedor intenta actualizar el `id_producto` perteneciente a otro emprendimiento | `403 Forbidden` (`No tiene permisos para editar esta publicación.`), la BD no se modifica (RNF-02) | `403 Forbidden` rechazado de forma controlada mediante JOIN con titularidad por `id_usuario` | **Aprobado** |

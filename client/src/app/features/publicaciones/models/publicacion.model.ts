@@ -23,3 +23,11 @@ export interface CrearPublicacionDto {
     imagen_url?: string | null;
 }
 
+export interface ActualizarPublicacionDto {
+    tipo: 'producto' | 'servicio';
+    nombre: string;
+    descripcion?: string | null;
+    precio?: number | null;
+    id_categoria_publicacion?: number | null;
+}
+
