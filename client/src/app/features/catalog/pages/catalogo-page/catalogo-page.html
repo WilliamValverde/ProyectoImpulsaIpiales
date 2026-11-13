@@ -6,6 +6,53 @@
         Conoce los negocios locales, iniciativas y proyectos productivos de Ipiales.
       </p>
     </div>
+
+    <!-- Barra de búsqueda y selector de categorías (HU-12) -->
+    <div class="filtros-seccion">
+      <div class="buscador-wrapper">
+        <span class="icono-busqueda" aria-hidden="true">🔍</span>
+        <input
+          type="search"
+          [formControl]="busquedaControl"
+          placeholder="Buscar emprendimiento por nombre..."
+          class="input-busqueda"
+          aria-label="Buscar emprendimiento por nombre"
+        />
+        @if (busquedaControl.value) {
+          <button
+            type="button"
+            class="btn-limpiar-input"
+            (click)="busquedaControl.setValue('')"
+            aria-label="Borrar búsqueda"
+          >
+            &times;
+          </button>
+        }
+      </div>
+
+      <div class="select-wrapper">
+        <select
+          [formControl]="categoriaControl"
+          class="select-categoria"
+          aria-label="Filtrar por categoría"
+        >
+          <option value="">Todas las categorías</option>
+          @for (cat of categorias(); track cat.id) {
+            <option [value]="cat.id">{{ cat.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      @if (tieneFiltrosActivos()) {
+        <button
+          type="button"
+          class="btn-limpiar-filtros"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar filtros
+        </button>
+      }
+    </div>
   </header>
 
   @if (cargando()) {
@@ -21,13 +68,26 @@
       </button>
     </div>
   } @else if (emprendimientos().length === 0) {
-    <div class="estado-vacio">
-      <div class="icono-vacio">🏪</div>
-      <h2>No hay emprendimientos disponibles</h2>
-      <p>
-        Actualmente no hay emprendimientos en estado publicado. ¡Vuelve pronto para descubrir nuevas propuestas locales!
-      </p>
-    </div>
+    @if (tieneFiltrosActivos()) {
+      <div class="estado-vacio estado-sin-resultados">
+        <div class="icono-vacio">🔍</div>
+        <h2>No se encontraron resultados</h2>
+        <p>
+          No hay emprendimientos publicados que coincidan con los criterios de búsqueda seleccionados.
+        </p>
+        <button type="button" class="btn-restablecer" (click)="limpiarFiltros()">
+          Restablecer búsqueda y filtros
+        </button>
+      </div>
+    } @else {
+      <div class="estado-vacio">
+        <div class="icono-vacio">🏪</div>
+        <h2>No hay emprendimientos disponibles</h2>
+        <p>
+          Actualmente no hay emprendimientos en estado publicado. ¡Vuelve pronto para descubrir nuevas propuestas locales!
+        </p>
+      </div>
+    }
   } @else {
     <div class="catalogo-grid">
       @for (item of emprendimientos(); track item.id) {
@@ -67,4 +127,3 @@
     </div>
   }
 </div>
-

@@ -1,35 +1,87 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { ReactiveFormsModule, FormControl } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 
 import { EmprendimientoPublico } from '../../models/emprendimiento-publico.model';
+import { Categoria } from '../../models/categoria.model';
 import { EmprendimientosApiService } from '../../data-access/emprendimientos-api.service';
+import { CategoriasApiService } from '../../data-access/categorias-api.service';
 
 @Component({
   selector: 'app-catalogo-page',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule],
   templateUrl: './catalogo-page.html',
   styleUrl: './catalogo-page.css',
 })
 export class CatalogoPageComponent implements OnInit {
   private readonly emprendimientosApi = inject(EmprendimientosApiService);
+  private readonly categoriasApi = inject(CategoriasApiService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly emprendimientos = signal<EmprendimientoPublico[]>([]);
+  readonly categorias = signal<Categoria[]>([]);
   readonly cargando = signal<boolean>(true);
   readonly error = signal<string | null>(null);
 
+  readonly busquedaControl = new FormControl<string>('', { nonNullable: true });
+  readonly categoriaControl = new FormControl<string>('', { nonNullable: true });
+
+  readonly tieneFiltrosActivos = computed(() => {
+    return this.busquedaControl.value.trim().length > 0 || this.categoriaControl.value !== '';
+  });
+
   ngOnInit(): void {
+    this.cargarCategorias();
+    this.configurarSuscripcionesFiltros();
     this.cargarEmprendimientos();
+  }
+
+  cargarCategorias(): void {
+    this.categoriasApi.getCategoriasEmprendimientos().subscribe({
+      next: (datos) => {
+        this.categorias.set(datos);
+      },
+      error: (err) => {
+        console.error('Error al cargar categorías de emprendimientos:', err);
+      },
+    });
+  }
+
+  private configurarSuscripcionesFiltros(): void {
+    this.busquedaControl.valueChanges
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => {
+        this.cargarEmprendimientos();
+      });
+
+    this.categoriaControl.valueChanges
+      .pipe(
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => {
+        this.cargarEmprendimientos();
+      });
   }
 
   cargarEmprendimientos(): void {
     this.cargando.set(true);
     this.error.set(null);
 
+    const q = this.busquedaControl.value.trim();
+    const catVal = this.categoriaControl.value;
+    const categoriaId = catVal ? Number(catVal) : undefined;
+
     this.emprendimientosApi
-      .obtenerEmprendimientosPublicados()
+      .getEmprendimientos(q, categoriaId)
       .pipe(
         finalize(() => {
           this.cargando.set(false);
@@ -47,5 +99,9 @@ export class CatalogoPageComponent implements OnInit {
         },
       });
   }
-}
 
+  limpiarFiltros(): void {
+    this.busquedaControl.setValue('');
+    this.categoriaControl.setValue('');
+  }
+}

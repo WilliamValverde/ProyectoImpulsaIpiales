@@ -19,6 +19,10 @@ export class CategoriasApiService {
         .pipe(map((respuesta) => respuesta.data));
     }
 
+    getCategoriasEmprendimientos(): Observable<Categoria[]> {
+        return this.listarCategoriasEmprendimientos();
+    }
+
     listarCategoriasPublicaciones(): Observable<Categoria[]> {
         return this.http
         .get<{ data: Categoria[] }>(

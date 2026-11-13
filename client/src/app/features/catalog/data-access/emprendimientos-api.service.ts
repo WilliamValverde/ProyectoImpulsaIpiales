@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { environment } from '../../../../environments/environment';
@@ -13,12 +13,27 @@ import { PublicacionCatalogo } from '../models/publicacion-catalogo.model';
 export class EmprendimientosApiService {
   private readonly http = inject(HttpClient);
 
-  obtenerEmprendimientosPublicados(): Observable<EmprendimientoPublico[]> {
+  getEmprendimientos(q?: string, categoria?: number): Observable<EmprendimientoPublico[]> {
+    let params = new HttpParams();
+
+    if (q && q.trim().length > 0) {
+      params = params.set('q', q.trim());
+    }
+
+    if (categoria !== undefined && categoria !== null && !isNaN(Number(categoria)) && Number(categoria) > 0) {
+      params = params.set('categoria', categoria.toString());
+    }
+
     return this.http
       .get<{ data: EmprendimientoPublico[] }>(
-        `${environment.apiUrl}/emprendimientos`
+        `${environment.apiUrl}/emprendimientos`,
+        { params }
       )
       .pipe(map((respuesta) => respuesta.data));
+  }
+
+  obtenerEmprendimientosPublicados(q?: string, categoria?: number): Observable<EmprendimientoPublico[]> {
+    return this.getEmprendimientos(q, categoria);
   }
 
   getEmprendimientoById(id: number): Observable<EmprendimientoDetalle> {
