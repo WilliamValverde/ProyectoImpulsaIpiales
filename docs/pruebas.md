@@ -41,6 +41,8 @@ Verificar que el MVP funciona de punta a punta y que los controles de acceso, mo
 | CP-23 | Creación de publicación con precio negativo | El backend valida y rechaza la petición con `400 Bad Request` impidiendo guardar valores negativos en la base de datos. | HU-05 |
 | CP-25 | Emprendedor edita una publicación propia | Los datos modificados se persisten y el estado se restablece a `pendiente_revision` para re-moderación. | HU-06/RF-07 |
 | CP-26 | Intento de editar una publicación ajena o inexistente | La operación se rechaza con `403 Forbidden` (si pertenece a otro emprendimiento) o `404 Not Found` (si no existe), sin alterar datos ajenos. | HU-06/RNF-02 |
+| CP-27 | Retiro de publicación propia por usuario autenticado | El estado cambia a `retirado` mediante soft delete sin eliminación física en la base de datos; la publicación deja de ser editable y visible al público. | HU-07/RF-07/RNF-02/RNF-10 |
+| CP-28 | Intento de retirar una publicación ajena o inexistente | Se deniega la operación con `404 Not Found` (si no existe) o `403 Forbidden` (si pertenece a otro emprendimiento) garantizando que ningún usuario altere publicaciones ajenas. | HU-07/RNF-02 |
 
 Los códigos HTTP exactos se formalizarán en el contrato de la API. No devolver detalles internos, SQL, claves ni trazas al cliente en producción.
 
@@ -65,7 +67,7 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 - **Administrador de prueba:** `admin@impulsa.local` / Contraseña: `Admin1234` (`rol = 'administrador'`)
 - **Emprendedor de prueba:** `emprendedor.demo@impulsa.local` / Contraseña: `Emprendedor1234` (`rol = 'emprendedor'`)
 
-### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-03, HU-04, HU-05, HU-06, HU-08, HU-13, HU-14 y HU-16)
+### Resultados de pruebas ejecutadas (HU-01, HU-02, HU-03, HU-04, HU-05, HU-06, HU-07, HU-08, HU-13, HU-14 y HU-16)
 
 | Caso | Endpoint / Flujo | Entrada de prueba | Resultado esperado | Resultado obtenido | Estado |
 |---|---|---|---|---|---|
@@ -87,3 +89,5 @@ Para cada caso registrar versión/commit probado, datos de prueba, pasos, result
 | **CP-23** | `POST /api/v1/publicaciones` | Intento de enviar una publicación con precio negativo (ej. `precio: -500`) | `400 Bad Request` con mensaje informativo; la petición es rechazada sin modificar la base de datos | `400 Bad Request` (`El precio no puede ser negativo y debe ser un valor numérico válido.`) verificado | **Aprobado** |
 | **CP-25** | `PUT /api/v1/publicaciones/:id` | Modificación de nombre, precio o categoría de un ítem propio por emprendedor autenticado | `200 OK`, registro actualizado en BD con `estado = 'pendiente_revision'` para nueva revisión | `200 OK`, cambios persistidos y estado forzado a 'pendiente_revision' | **Aprobado** |
 | **CP-26** | `PUT /api/v1/publicaciones/:id` | Emprendedor intenta actualizar el `id_producto` perteneciente a otro emprendimiento | `403 Forbidden` (`No tiene permisos para editar esta publicación.`), la BD no se modifica (RNF-02) | `403 Forbidden` rechazado de forma controlada mediante JOIN con titularidad por `id_usuario` | **Aprobado** |
+| **CP-27** | `PATCH /api/v1/publicaciones/:id/retirar` | Usuario retira publicación propia mediante confirmación interactiva | `200 OK`, `estado = 'retirado'` sin eliminación física (`DELETE`) en MySQL; recarga reactiva y mensaje de éxito | `200 OK`, soft-delete verificado en base de datos y reflejado en el catálogo | **Aprobado** |
+| **CP-28** | `PATCH /api/v1/publicaciones/:id/retirar` | Usuario intenta retirar publicación con `:id` perteneciente a otro emprendimiento | `404 Not Found` o `403 Forbidden`, sin modificación en la base de datos (RNF-02) | `404/403` controlado, pertenencia validada por `JOIN productos_servicios-emprendimientos` | **Aprobado** |

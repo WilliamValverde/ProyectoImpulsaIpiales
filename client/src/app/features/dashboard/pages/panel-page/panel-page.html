@@ -681,10 +681,17 @@
                     <p style="font-size:0.875rem; color:#4b5563; margin-top:0.5rem; line-height:1.4; white-space:pre-line;">{{ pub.descripcion }}</p>
                     }
                 </div>
-                <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; display:flex; justify-content:flex-end;">
+                <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; display:flex; justify-content:flex-end; align-items:center; gap:0.5rem;">
+                    @if (pub.estado !== 'retirado') {
                     <button type="button" class="btn-editar-perfil" style="padding: 0.4rem 0.85rem; font-size: 0.85rem;" (click)="iniciarEdicionPublicacion(pub)">
                         ✏️ Editar
                     </button>
+                    <button type="button" class="btn-retirar-pub" (click)="retirarPublicacion(pub)">
+                        🗑️ Retirar
+                    </button>
+                    } @else {
+                    <span style="font-size:0.85rem; color:#9ca3af; font-style:italic;">Publicación retirada</span>
+                    }
                 </div>
             </div>
             }
