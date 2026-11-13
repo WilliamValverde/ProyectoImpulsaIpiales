@@ -42,8 +42,24 @@ async function obtenerEmprendimientoPorId(id) {
     return rows[0];
 }
 
+async function obtenerPublicacionPorId(id) {
+    const [rows] = await pool.execute(`
+        SELECT
+        id_categoria_publicacion AS id,
+        nombre,
+        descripcion,
+        activa
+        FROM categorias_publicaciones
+        WHERE id_categoria_publicacion = ? AND activa = 1
+    `, [id]);
+
+    return rows[0];
+}
+
 module.exports = {
     listarEmprendimientos,
     listarPublicaciones,
     obtenerEmprendimientoPorId,
+    obtenerPublicacionPorId,
 };
+
