@@ -545,6 +545,28 @@ export class PanelPageComponent implements OnInit {
         }
     }
 
+    retirarPublicacion(pub: Publicacion): void {
+        const confirmacion = window.confirm(
+            '¿Estás seguro de que deseas retirar esta publicación? Dejará de ser visible públicamente.'
+        );
+        if (!confirmacion) return;
+
+        this.errorPublicacion.set(null);
+        this.mensajeExitoPublicacion.set(null);
+
+        this.publicacionesService.retirar(pub.id_producto).subscribe({
+            next: (res) => {
+                this.mensajeExitoPublicacion.set(res.message || 'Publicación retirada correctamente.');
+                this.cargarPublicaciones();
+            },
+            error: (err: HttpErrorResponse) => {
+                this.errorPublicacion.set(
+                    err.error?.message ?? 'No fue posible retirar la publicación. Intente de nuevo.'
+                );
+            },
+        });
+    }
+
     // ─── HU-14: Políticas de Publicación ───────────────────────────────────────
 
     verificarEstadoPolitica(): void {

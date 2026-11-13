@@ -258,6 +258,7 @@ Todos los endpoints responden en formato JSON y siguen códigos semánticos est�
 | **Publicaciones**   | `POST`  | `/api/v1/publicaciones`                 | Autenticado (`Bearer`)                      | HU-05 / CP-22 | Registra un producto o servicio asociado al emprendimiento del usuario autenticado; estado inicial forzado a `pendiente_revision` (`201`, `400`, `403`). |
 | **Publicaciones**   | `GET`   | `/api/v1/publicaciones/mis-publicaciones` | Autenticado (`Bearer`)                    | HU-05 / HU-06 | Lista los productos y servicios registrados por el emprendimiento del usuario autenticado (`200`, `401`).                          |
 | **Publicaciones**   | `PUT`   | `/api/v1/publicaciones/:id`               | Autenticado (`Bearer`)                    | HU-06 / CP-25 | Actualiza tipo, nombre, descripción, precio o categoría de un ítem propio; fuerza estado a `pendiente_revision` para re-moderación (`200`, `400`, `403`, `404`). |
+| **Publicaciones**   | `PATCH` | `/api/v1/publicaciones/:id/retirar`      | Autenticado (`Bearer`)                    | HU-07 / CP-27 | Retira un producto o servicio propio cambiando su estado a `retirado` sin borrado físico (soft delete) (`200`, `400`, `403`, `404`). |
 
 ---
 
@@ -376,11 +377,11 @@ A la fecha, las siguientes capacidades se encuentran completamente implementadas
 | **HU-04 (Edición Emprendimiento)**  | Endpoint `PUT /api/v1/emprendimientos/mi-perfil` protegido con `authenticate`, modificación exclusiva del titular (`req.user.id`), forzado de estado `pendiente_revision` para re-moderación, modo edición y formulario reactivo en `/panel`. | **Completado y Verificado** (CP-21) |
 | **HU-05 (Crear publicaciones)** | Módulo `publicaciones/` backend con `authenticate`, validación de tipo (`producto`/`servicio`), precio no negativo, vinculación con `id_emprendimiento` propio (`403` si no existe), estado forzado `pendiente_revision`, servicio Angular `PublicacionesService` y formulario reactivo en `/panel`. | **Completado y Verificado** (CP-22, CP-23) |
 | **HU-06 (Editar publicaciones)** | Endpoint `PUT /api/v1/publicaciones/:id` con verificación estricta de propiedad mediante `JOIN` con `emprendimientos` por `id_usuario` (`RNF-02`), restablecimiento de estado a `pendiente_revision`, modo edición reactivo con prellenado de datos y formato visual de precio en `/panel`. | **Completado y Verificado** (CP-25, CP-26) |
+| **HU-07 (Retirar publicaciones)** | Endpoint `PATCH /api/v1/publicaciones/:id/retirar` con verificación de pertenencia (`RNF-02`) y retiro lógico (`UPDATE ... SET estado = 'retirado'`) conservando integridad referencial e historial de auditoría. Botón "Retirar" con confirmación interactiva en `/panel` y exclusión de acciones sobre ítems retirados. | **Completado y Verificado** (CP-27, CP-28) |
 | **HU-08 (Consultar emprendimientos)** | Endpoint público `GET /api/v1/emprendimientos` con filtro estricto por `estado = 'publicado'`, componentes y modelos en Angular (`EmprendimientosApiService`, `CatalogoPageComponent`), cuadrícula responsive de tarjetas, estados de carga y mensaje amigable de vacío. | **Completado y Verificado** (CP-20)        |
 | **Vista `/panel`**           | Componente adaptativo que muestra gestión comercial y políticas para el emprendedor, y supervisión con enlace directo a moderación sin políticas para el administrador.                                                                                                 | **Completado y Verificado**                       |
 
 ### Próximos incrementos planificados:
-- **HU-07:** Retiro de productos o servicios del catálogo (`publicaciones/`).
 - **HU-09 / HU-12:** Buscador por texto, filtros por categoría y vista de detalle de publicaciones/emprendimientos en `features/catalog/` (reutilizando `categorias-api.service.ts`).
 - **HU-15:** Formulario público para que visitantes reporten perfiles o publicaciones sospechosas (`reportes/`).
 - **HU-17 / HU-18:** Registro de visualizaciones deduplicadas y tablero de estadísticas comerciales (`estadisticas/`).
