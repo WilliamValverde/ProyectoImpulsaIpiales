@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal, computed, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
@@ -21,6 +21,7 @@ export class CatalogoPageComponent implements OnInit {
   private readonly emprendimientosApi = inject(EmprendimientosApiService);
   private readonly categoriasApi = inject(CategoriasApiService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
 
   readonly emprendimientos = signal<EmprendimientoPublico[]>([]);
   readonly categorias = signal<Categoria[]>([]);
@@ -35,6 +36,12 @@ export class CatalogoPageComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    // HU-19: preselecciona la categoría enviada desde el inicio (/catalogo?categoria=1)
+    const categoriaParam = Number(this.route.snapshot.queryParamMap.get('categoria'));
+    if (Number.isInteger(categoriaParam) && categoriaParam > 0) {
+      this.categoriaControl.setValue(String(categoriaParam), { emitEvent: false });
+    }
+
     this.cargarCategorias();
     this.configurarSuscripcionesFiltros();
     this.cargarEmprendimientos();

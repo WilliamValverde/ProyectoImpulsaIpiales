@@ -131,7 +131,12 @@ client/src/app/
     │   └── models/
     │       └── emprendimiento.model.ts    # Interfaces Emprendimiento y RegistrarEmprendimientoDto
     ├── publicaciones/               # [RESERVADO] Gestión de productos y servicios (HU-05, HU-06, HU-07)
-    ├── home/                        # [RESERVADO] Landing page pública comercial (HU-19)
+    ├── home/                        # [CONSTRUIDO - HU-19] Landing page institucional en la ruta raíz `/`
+    │   └── pages/
+    │       └── home-page/
+    │           ├── home-page.ts         # HomePageComponent: categorías, destacados (máx. 6) y CTA según sesión
+    │           ├── home-page.html
+    │           └── home-page.css
     └── estadisticas/                # [CONSTRUIDO - HU-17, HU-18] Visualizaciones deduplicadas y métricas del negocio
         ├── data-access/
         │   └── estadisticas.service.ts    # Cliente HTTP hacia /api/v1/estadisticas/* (HU-17, HU-18)
@@ -414,7 +419,8 @@ A la fecha, las siguientes capacidades se encuentran completamente implementadas
 | **HU-15 (Reportar contenido)** | Módulo de reportes backend con endpoint público `POST /api/v1/reportes`, rate limiting estricto (5 req/15 min), validación de objetivo exclusivo ('chk_reportes_un_objetivo') y catálogo ENUM de motivos. Componente modal standalone `ReporteModalComponent` en Angular integrado en el encabezado del negocio y tarjetas de ofertas en `/catalogo/:id`. | **Completado y Verificado** (CP-13) |
 | **HU-17 (Visualizaciones)**    | Módulo `estadisticas/` backend con endpoint público `POST /api/v1/estadisticas/visualizaciones` (rate limit 60 req/15 min), validación de objetivo exclusivo (`id_emprendimiento` XOR `id_producto`), anonimización por `session_hash` SHA-256 (`RNF-04`), truncamiento a bloques de 30 min (`ventana_inicio`) e inserción idempotente vía `INSERT IGNORE`. Integrado en `EmprendimientoDetallePageComponent` (`/catalogo/:id`) al cargar perfil e interactuar con ítems. | **Completado y Verificado** (CP-16) |
 | **HU-18 (Estadísticas)**       | Endpoint privado `GET /api/v1/estadisticas/mi-negocio` protegido con `authenticate` y aislado estrictamente por `req.user.id` (`RNF-02`). Agregaciones SQL de visitas (total, 7 y 30 días), publicaciones activas y tabla por producto/servicio. Integrado en `PanelPageComponent` (`/panel`) con tarjetas KPI, actualización manual y tabla de desempeño. | **Completado y Verificado** (CP-17) |
+| **HU-19 (Landing page institucional)** | `HomePageComponent` standalone en la ruta raíz `/` con hero y CTA dinámico según `AuthService.usuario()` (_Registra tu Emprendimiento_ → `/registro` o _Ir a mi Panel_ → `/panel`), categorías activas con enlace a `/catalogo?categoria=<id>` (preselección en `CatalogoPageComponent` vía `ActivatedRoute`), hasta 6 emprendimientos publicados destacados con estados de carga, error y vacío, sección de 3 pasos para compradores y emprendedores, banner de cierre y footer institucional. | **Completado y Verificado** (CP-29) |
 | **Vista `/panel`**           | Componente adaptativo que muestra gestión comercial, estadísticas (`HU-18`) y políticas para el emprendedor, y supervisión con enlace directo a moderación sin políticas para el administrador.                                                                                                 | **Completado y Verificado**                       |
 
 ### Próximos incrementos planificados:
-- **HU-19:** Landing page institucional de presentación (`home/`).
+- Sin historias de usuario pendientes dentro del alcance actual del MVP.

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+import { HomePageComponent } from './features/home/pages/home-page/home-page';
 import { CatalogoPageComponent } from './features/catalog/pages/catalogo-page/catalogo-page';
 import { EmprendimientoDetallePageComponent } from './features/catalog/pages/emprendimiento-detalle-page/emprendimiento-detalle-page';
 import { RegistroPageComponent } from './features/auth/pages/registro-page/registro-page';
@@ -12,7 +13,7 @@ import { adminGuard } from './core/guards/admin.guard';
 export const routes: Routes = [
     {
         path: '',
-        redirectTo: 'catalogo',
+        component: HomePageComponent,
         pathMatch: 'full',
     },
     {
