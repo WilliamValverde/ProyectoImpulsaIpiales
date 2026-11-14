@@ -132,7 +132,11 @@ client/src/app/
     │       └── emprendimiento.model.ts    # Interfaces Emprendimiento y RegistrarEmprendimientoDto
     ├── publicaciones/               # [RESERVADO] Gestión de productos y servicios (HU-05, HU-06, HU-07)
     ├── home/                        # [RESERVADO] Landing page pública comercial (HU-19)
-    └── estadisticas/                # [RESERVADO] Métricas y visualizaciones del negocio (HU-17, HU-18)
+    └── estadisticas/                # [CONSTRUIDO - HU-17, HU-18] Visualizaciones deduplicadas y métricas del negocio
+        ├── data-access/
+        │   └── estadisticas.service.ts    # Cliente HTTP hacia /api/v1/estadisticas/* (HU-17, HU-18)
+        └── models/
+            └── estadisticas.model.ts      # Interfaces de resumen de visitas y métricas por publicación
 ```
 
 ### 3.2. Comportamiento dinámico de `/panel` según el rol (`usuario.rol`)
@@ -209,7 +213,11 @@ server/src/
     │   ├── reportes.repository.js   # Inserción con estado 'pendiente' y verificación de existencia
     │   ├── reportes.routes.js       # Ruta pública con limitador de tasa estricto (5 req/15 min)
     │   └── reportes.service.js      # Validación de objetivo único (chk_reportes_un_objetivo) y motivo ENUM
-    └── estadisticas/                # [RESERVADO] Próximo incremento: visualizaciones y métricas (HU-17, HU-18)
+    └── estadisticas/                # [CONSTRUIDO - HU-17, HU-18] Visualizaciones deduplicadas y tablero de métricas
+        ├── estadisticas.controller.js # Controladores POST /visualizaciones (201/200) y GET /mi-negocio (200/404)
+        ├── estadisticas.repository.js # Consultas SQL: INSERT IGNORE deduplicado y agregaciones temporales (7d/30d)
+        ├── estadisticas.routes.js     # Ruta pública rate-limited (60 req/15m) y ruta privada con authenticate
+        └── estadisticas.service.js    # Hashing SHA-256 (RNF-04), ventanas de 30m, validación de objetivo único e id_usuario
 ```
 
 ---
@@ -279,6 +287,8 @@ Todos los endpoints responden en formato JSON y siguen códigos semánticos est�
 | **Publicaciones**   | `GET`   | `/api/v1/publicaciones/mis-publicaciones` | Autenticado (`Bearer`)                    | HU-05 / HU-06 | Lista los productos y servicios registrados por el emprendimiento del usuario autenticado (`200`, `401`).                          |
 | **Publicaciones**   | `PUT`   | `/api/v1/publicaciones/:id`               | Autenticado (`Bearer`)                    | HU-06 / CP-25 | Actualiza tipo, nombre, descripción, precio o categoría de un ítem propio; fuerza estado a `pendiente_revision` para re-moderación (`200`, `400`, `403`, `404`). |
 | **Publicaciones**   | `PATCH` | `/api/v1/publicaciones/:id/retirar`      | Autenticado (`Bearer`)                    | HU-07 / CP-27 | Retira un producto o servicio propio cambiando su estado a `retirado` sin borrado físico (soft delete) (`200`, `400`, `403`, `404`). |
+| **Estadísticas**    | `POST`  | `/api/v1/estadisticas/visualizaciones`   | Público (Rate limit: 60 req/15m)          | HU-17 / CP-16 | Registra una visualización deduplicada por `session_hash` SHA-256 en ventana de 30 min para negocio o publicación publicada (`201`, `200`, `400`, `404`, `429`). |
+| **Estadísticas**    | `GET`   | `/api/v1/estadisticas/mi-negocio`        | Autenticado (`Bearer`)                    | HU-18 / CP-17 | Retorna KPIs del perfil (total, 7d, 30d), vistas de publicaciones y desglose por ítem aislado por `req.user.id` (`200`, `401`, `404`). |
 
 ---
 
@@ -402,8 +412,9 @@ A la fecha, las siguientes capacidades se encuentran completamente implementadas
 | **HU-09 (Catálogo de emprendimiento)** | Endpoints públicos `GET /api/v1/emprendimientos/:id` y `GET /api/v1/emprendimientos/:id/publicaciones`, validación 404 para negocios inexistentes o no publicados, filtro `estado = 'publicado'`, servicio Angular `EmprendimientosApiService`, modelos `EmprendimientoDetalle` y `PublicacionCatalogo`, vista standalone `EmprendimientoDetallePageComponent` con ruta `/catalogo/:id`, encabezado de datos comerciales con enlaces de contacto directo (WhatsApp, redes, email, teléfono) y cuadrícula de productos y servicios. | **Completado y Verificado** (CP-20) |
 | **HU-12 (Buscar emprendimientos)** | Endpoint público `GET /api/v1/emprendimientos?q=&categoria=` con parametrización estricta y filtro permanente `estado = 'publicado'`, extensión de `EmprendimientosApiService.getEmprendimientos()`, integración de `CategoriasApiService.getCategoriasEmprendimientos()`, barra reactiva de búsqueda con debounce de 300ms, selector de categorías activas, botón de restablecimiento y mensaje adaptativo ante búsquedas sin resultados. | **Completado y Verificado** (CP-21, CP-22) |
 | **HU-15 (Reportar contenido)** | Módulo de reportes backend con endpoint público `POST /api/v1/reportes`, rate limiting estricto (5 req/15 min), validación de objetivo exclusivo ('chk_reportes_un_objetivo') y catálogo ENUM de motivos. Componente modal standalone `ReporteModalComponent` en Angular integrado en el encabezado del negocio y tarjetas de ofertas en `/catalogo/:id`. | **Completado y Verificado** (CP-13) |
-| **Vista `/panel`**           | Componente adaptativo que muestra gestión comercial y políticas para el emprendedor, y supervisión con enlace directo a moderación sin políticas para el administrador.                                                                                                 | **Completado y Verificado**                       |
+| **HU-17 (Visualizaciones)**    | Módulo `estadisticas/` backend con endpoint público `POST /api/v1/estadisticas/visualizaciones` (rate limit 60 req/15 min), validación de objetivo exclusivo (`id_emprendimiento` XOR `id_producto`), anonimización por `session_hash` SHA-256 (`RNF-04`), truncamiento a bloques de 30 min (`ventana_inicio`) e inserción idempotente vía `INSERT IGNORE`. Integrado en `EmprendimientoDetallePageComponent` (`/catalogo/:id`) al cargar perfil e interactuar con ítems. | **Completado y Verificado** (CP-16) |
+| **HU-18 (Estadísticas)**       | Endpoint privado `GET /api/v1/estadisticas/mi-negocio` protegido con `authenticate` y aislado estrictamente por `req.user.id` (`RNF-02`). Agregaciones SQL de visitas (total, 7 y 30 días), publicaciones activas y tabla por producto/servicio. Integrado en `PanelPageComponent` (`/panel`) con tarjetas KPI, actualización manual y tabla de desempeño. | **Completado y Verificado** (CP-17) |
+| **Vista `/panel`**           | Componente adaptativo que muestra gestión comercial, estadísticas (`HU-18`) y políticas para el emprendedor, y supervisión con enlace directo a moderación sin políticas para el administrador.                                                                                                 | **Completado y Verificado**                       |
 
 ### Próximos incrementos planificados:
-- **HU-17 / HU-18:** Registro de visualizaciones deduplicadas y tablero de estadísticas comerciales (`estadisticas/`).
 - **HU-19:** Landing page institucional de presentación (`home/`).

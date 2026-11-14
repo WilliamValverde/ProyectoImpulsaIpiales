@@ -548,6 +548,106 @@
     </section>
 
     @if (emprendimiento()) {
+    <!-- HU-18: Tablero de estadísticas del emprendedor -->
+    <section class="tarjeta estadisticas-card" style="margin-top: 1.5rem;">
+        <div class="emprendimiento-header">
+            <div class="emprendimiento-header-titulo">
+                <div class="placeholder-icono">📊</div>
+                <div>
+                    <h2>Estadísticas de mi negocio</h2>
+                    <p class="placeholder-texto" style="margin: 0.25rem 0 0;">
+                        Visualizaciones deduplicadas de tu perfil comercial y tus publicaciones.
+                    </p>
+                </div>
+            </div>
+            <button
+                type="button"
+                class="btn-editar-perfil btn-refrescar-metricas"
+                (click)="cargarEstadisticas()"
+                [disabled]="cargandoEstadisticas()"
+            >
+                {{ cargandoEstadisticas() ? 'Actualizando...' : '🔄 Actualizar métricas' }}
+            </button>
+        </div>
+
+        @if (errorEstadisticas()) {
+        <div class="alerta alerta-error" role="alert">{{ errorEstadisticas() }}</div>
+        }
+
+        @if (cargandoEstadisticas() && !estadisticas()) {
+        <div class="cargando-texto" style="margin-top: 1rem;">Cargando estadísticas del negocio...</div>
+        } @else if (estadisticas(); as stats) {
+        <div class="kpi-grid">
+            <article class="kpi-card">
+                <span class="kpi-etiqueta">Visitas al perfil (Total)</span>
+                <strong class="kpi-valor">{{ stats.resumenPerfil.totalVisitasPerfil }}</strong>
+                <span class="kpi-detalle">
+                    {{ stats.resumenPerfil.visitasUltimos30Dias }} en los últimos 30 días
+                </span>
+            </article>
+            <article class="kpi-card">
+                <span class="kpi-etiqueta">Visitas últimos 7 días</span>
+                <strong class="kpi-valor">{{ stats.resumenPerfil.visitasUltimos7Dias }}</strong>
+                <span class="kpi-detalle">Visitas recientes al perfil</span>
+            </article>
+            <article class="kpi-card">
+                <span class="kpi-etiqueta">Vistas de productos/servicios</span>
+                <strong class="kpi-valor">{{ stats.resumenPublicaciones.totalVistaProductos }}</strong>
+                <span class="kpi-detalle">Interacciones acumuladas en catálogo</span>
+            </article>
+            <article class="kpi-card">
+                <span class="kpi-etiqueta">Publicaciones activas</span>
+                <strong class="kpi-valor">{{ stats.resumenPublicaciones.publicacionesActivas }}</strong>
+                <span class="kpi-detalle">Visibles en el catálogo público</span>
+            </article>
+        </div>
+
+        @if (stats.resumenPerfil.totalVisitasPerfil === 0 && stats.resumenPublicaciones.totalVistaProductos === 0) {
+        <p class="estadisticas-vacio-aviso">
+            Aún no registras visualizaciones. Comparte tu perfil en Impulsa Ipiales para comenzar a medir el interés de los visitantes.
+        </p>
+        }
+
+        <div class="estadisticas-detalle">
+            <h3>Desempeño por publicación</h3>
+            @if (stats.metricasPorPublicacion.length === 0) {
+            <p class="placeholder-texto" style="margin: 0.5rem 0 0;">
+                Aún no tienes publicaciones registradas. Cuando agregues productos o servicios, aquí verás sus visualizaciones individuales.
+            </p>
+            } @else {
+            <div class="tabla-estadisticas-wrap">
+                <table class="tabla-estadisticas">
+                    <thead>
+                        <tr>
+                            <th>Publicación</th>
+                            <th>Tipo</th>
+                            <th>Estado</th>
+                            <th class="col-num">Últimos 30 días</th>
+                            <th class="col-num">Total vistas</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (pub of stats.metricasPorPublicacion; track pub.id_producto) {
+                        <tr [class.fila-retirada]="pub.estado === 'retirado'">
+                            <td>{{ pub.nombre }}</td>
+                            <td>{{ pub.tipo === 'servicio' ? 'Servicio' : 'Producto' }}</td>
+                            <td>
+                                <span class="badge badge-estado badge-{{ pub.estado }}">
+                                    {{ etiquetaEstado(pub.estado) }}
+                                </span>
+                            </td>
+                            <td class="col-num">{{ pub.vistas_ultimos_30_dias }}</td>
+                            <td class="col-num"><strong>{{ pub.total_vistas }}</strong></td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            }
+        </div>
+        }
+    </section>
+
     <!-- HU-05 & HU-06: Mi Catálogo de Productos y Servicios -->
     <section class="tarjeta catalogo-card" style="margin-top: 1.5rem;">
         <div class="emprendimiento-header">

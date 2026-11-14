@@ -9,6 +9,7 @@ const moderacionRoutes      = require('../modules/moderacion/moderacion.routes')
 const emprendimientosRoutes = require('../modules/emprendimientos/emprendimientos.routes');
 const publicacionesRoutes    = require('../modules/publicaciones/publicaciones.routes');
 const reportesRoutes         = require('../modules/reportes/reportes.routes');
+const estadisticasRoutes     = require('../modules/estadisticas/estadisticas.routes');
 
 router.use('/auth', authRoutes);
 router.use('/categorias', categoriasRoutes);
@@ -17,6 +18,7 @@ router.use('/moderacion', moderacionRoutes);
 router.use('/emprendimientos', emprendimientosRoutes);
 router.use('/publicaciones', publicacionesRoutes);
 router.use('/reportes', reportesRoutes);
+router.use('/estadisticas', estadisticasRoutes);
 
 
 module.exports = router;

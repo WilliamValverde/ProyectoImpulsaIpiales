@@ -198,16 +198,38 @@
                   <span class="publicacion-precio">
                     {{ formatearPrecio(item.precio) }}
                   </span>
-                  <button
-                    type="button"
-                    class="btn-reportar-item"
-                    (click)="abrirReportePublicacion(item)"
-                    title="Reportar esta publicación ante moderación"
-                    aria-label="Reportar publicación"
-                  >
-                    <span aria-hidden="true">🚩</span> Reportar
-                  </button>
+                  <div class="publicacion-acciones">
+                    <button
+                      type="button"
+                      class="btn-ver-publicacion"
+                      (click)="toggleDetallePublicacion(item)"
+                      [attr.aria-expanded]="publicacionExpandidaId() === item.id"
+                    >
+                      {{ publicacionExpandidaId() === item.id ? 'Ocultar detalle' : 'Ver detalle' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-reportar-item"
+                      (click)="abrirReportePublicacion(item)"
+                      title="Reportar esta publicación ante moderación"
+                      aria-label="Reportar publicación"
+                    >
+                      <span aria-hidden="true">🚩</span> Reportar
+                    </button>
+                  </div>
                 </div>
+                @if (publicacionExpandidaId() === item.id) {
+                  <div class="publicacion-detalle-extra">
+                    <p>
+                      <strong>Tipo:</strong>
+                      {{ item.tipo === 'servicio' ? 'Servicio' : 'Producto' }}
+                      @if (item.nombre_categoria) {
+                        · <strong>Categoría:</strong> {{ item.nombre_categoria }}
+                      }
+                    </p>
+                    <p>{{ item.descripcion || 'Contacta directamente al emprendedor para solicitar más información sobre esta oferta.' }}</p>
+                  </div>
+                }
               </div>
             </article>
           }
