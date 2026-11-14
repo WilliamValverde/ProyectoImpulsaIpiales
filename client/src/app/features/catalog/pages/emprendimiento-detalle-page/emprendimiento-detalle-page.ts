@@ -1,12 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
+import { EMPTY, catchError, finalize, forkJoin } from 'rxjs';
 
 import { EmprendimientosApiService } from '../../data-access/emprendimientos-api.service';
 import { EmprendimientoDetalle } from '../../models/emprendimiento-detalle.model';
 import { PublicacionCatalogo } from '../../models/publicacion-catalogo.model';
 import { ReporteModalComponent } from '../../components/reporte-modal/reporte-modal';
+import { EstadisticasService } from '../../../estadisticas/data-access/estadisticas.service';
 
 interface ReporteTarget {
   idEmprendimiento?: number;
@@ -26,12 +27,15 @@ export class EmprendimientoDetallePageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly emprendimientosApi = inject(EmprendimientosApiService);
+  private readonly estadisticasService = inject(EstadisticasService);
 
   readonly emprendimiento = signal<EmprendimientoDetalle | null>(null);
   readonly publicaciones = signal<PublicacionCatalogo[]>([]);
   readonly cargando = signal<boolean>(true);
   readonly error = signal<string | null>(null);
   readonly idParam = signal<number | null>(null);
+
+  readonly publicacionExpandidaId = signal<number | null>(null);
 
   readonly modalReporteAbierto = signal<boolean>(false);
   readonly reporteTarget = signal<ReporteTarget | null>(null);
@@ -69,6 +73,13 @@ export class EmprendimientoDetallePageComponent implements OnInit {
         next: ({ emprendimiento, publicaciones }) => {
           this.emprendimiento.set(emprendimiento);
           this.publicaciones.set(publicaciones);
+          this.publicacionExpandidaId.set(null);
+
+          // HU-17: Registrar visualización deduplicada del perfil sin bloquear la vista
+          this.estadisticasService
+            .registrarVisualizacionEmprendimiento(id)
+            .pipe(catchError(() => EMPTY))
+            .subscribe();
         },
         error: (err) => {
           console.error('Error al cargar detalle del emprendimiento:', err);
@@ -110,6 +121,21 @@ export class EmprendimientoDetallePageComponent implements OnInit {
       currency: 'COP',
       maximumFractionDigits: 0,
     }).format(num);
+  }
+
+  toggleDetallePublicacion(pub: PublicacionCatalogo): void {
+    if (this.publicacionExpandidaId() === pub.id) {
+      this.publicacionExpandidaId.set(null);
+      return;
+    }
+
+    this.publicacionExpandidaId.set(pub.id);
+
+    // HU-17: Registrar visualización deduplicada de producto/servicio al interactuar
+    this.estadisticasService
+      .registrarVisualizacionProducto(pub.id)
+      .pipe(catchError(() => EMPTY))
+      .subscribe();
   }
 
   abrirReporteEmprendimiento(emp: EmprendimientoDetalle): void {

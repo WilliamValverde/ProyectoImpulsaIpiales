@@ -25,6 +25,8 @@ import {
 } from '../../../emprendimientos/models/emprendimiento.model';
 import { Publicacion } from '../../../publicaciones/models/publicacion.model';
 import { Categoria } from '../../../catalog/models/categoria.model';
+import { EstadisticasService } from '../../../estadisticas/data-access/estadisticas.service';
+import { EstadisticasMiNegocio } from '../../../estadisticas/models/estadisticas.model';
 
 function precioValidoValidator(control: AbstractControl): ValidationErrors | null {
     if (control.value === null || control.value === undefined || control.value === '') {
@@ -88,6 +90,7 @@ export class PanelPageComponent implements OnInit {
     private readonly emprendimientosService = inject(EmprendimientosService);
     private readonly categoriasApiService = inject(CategoriasApiService);
     private readonly publicacionesService = inject(PublicacionesService);
+    private readonly estadisticasService = inject(EstadisticasService);
     readonly authService = inject(AuthService);
 
     readonly cerrandoSesion = signal(false);
@@ -130,6 +133,11 @@ export class PanelPageComponent implements OnInit {
     readonly errorPublicacion = signal<string | null>(null);
     readonly mensajeExitoPublicacion = signal<string | null>(null);
     readonly categoriasPublicaciones = signal<Categoria[]>([]);
+
+    // Estados para HU-18: Tablero de estadísticas del emprendedor
+    readonly cargandoEstadisticas = signal(false);
+    readonly estadisticas = signal<EstadisticasMiNegocio | null>(null);
+    readonly errorEstadisticas = signal<string | null>(null);
 
     readonly formActivar = this.fb.nonNullable.group({
         codigo: ['', [Validators.required]],
@@ -250,6 +258,7 @@ export class PanelPageComponent implements OnInit {
                 this.mostrarFormEmprendimiento.set(false);
                 this.modoEdicion.set(false);
                 this.cargarPublicaciones();
+                this.cargarEstadisticas();
             },
             error: (err: HttpErrorResponse) => {
                 this.cargandoEmprendimiento.set(false);
@@ -272,6 +281,33 @@ export class PanelPageComponent implements OnInit {
         this.categoriasApiService.listarCategoriasEmprendimientos().subscribe({
             next: (cats) => this.categorias.set(cats),
             error: () => this.categorias.set([]),
+        });
+    }
+
+    // ─── HU-18: Tablero de estadísticas del emprendedor ────────────────────────
+
+    cargarEstadisticas(): void {
+        if (this.usuario()?.rol !== 'emprendedor') return;
+        if (!this.emprendimiento() || this.cargandoEstadisticas()) return;
+
+        this.cargandoEstadisticas.set(true);
+        this.errorEstadisticas.set(null);
+
+        this.estadisticasService.obtenerEstadisticasMiNegocio().subscribe({
+            next: (res) => {
+                this.cargandoEstadisticas.set(false);
+                this.estadisticas.set(res.data);
+            },
+            error: (err: HttpErrorResponse) => {
+                this.cargandoEstadisticas.set(false);
+                if (err.status === 404) {
+                    this.estadisticas.set(null);
+                    return;
+                }
+                this.errorEstadisticas.set(
+                    err.error?.message ?? 'No fue posible cargar las estadísticas del negocio.'
+                );
+            },
         });
     }
 
