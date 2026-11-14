@@ -43,6 +43,7 @@ Verificar que el MVP funciona de punta a punta y que los controles de acceso, mo
 | CP-26 | Intento de editar una publicación ajena o inexistente | La operación se rechaza con `403 Forbidden` (si pertenece a otro emprendimiento) o `404 Not Found` (si no existe), sin alterar datos ajenos. | HU-06/RNF-02 |
 | CP-27 | Retiro de publicación propia por usuario autenticado | El estado cambia a `retirado` mediante soft delete sin eliminación física en la base de datos; la publicación deja de ser editable y visible al público. | HU-07/RF-07/RNF-02/RNF-10 |
 | CP-28 | Intento de retirar una publicación ajena o inexistente | Se deniega la operación con `404 Not Found` (si no existe) o `403 Forbidden` (si pertenece a otro emprendimiento) garantizando que ningún usuario altere publicaciones ajenas. | HU-07/RNF-02 |
+| CP-29 | Carga de la landing page en `/` | La ruta raíz muestra el hero; el botón secundario dice «Registra tu Emprendimiento» (`/registro`) para visitantes y «Ir a mi Panel» (`/panel`) con sesión activa; cada categoría enlaza a `/catalogo?categoria=<id>` y el catálogo la preselecciona; se muestran máximo 6 emprendimientos publicados con estado de carga y mensaje amigable si no hay ninguno. | HU-19 |
 
 Los códigos HTTP exactos se formalizarán en el contrato de la API. No devolver detalles internos, SQL, claves ni trazas al cliente en producción.
 

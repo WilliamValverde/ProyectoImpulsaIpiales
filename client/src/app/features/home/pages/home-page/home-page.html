@@ -1,0 +1,150 @@
+<main class="home">
+  <!-- 1. Hero -->
+  <section class="hero" aria-labelledby="hero-titulo">
+    <div class="hero-contenido">
+      <span class="hero-etiqueta">Vitrina digital de Ipiales, Nariño</span>
+      <h1 id="hero-titulo">Impulsa el comercio y el emprendimiento local de Ipiales</h1>
+      <p class="hero-subtitulo">
+        Descubre productos y servicios de negocios de nuestra ciudad y contáctalos
+        directamente. Si tienes un emprendimiento, dale visibilidad ante toda la comunidad.
+      </p>
+      <div class="hero-acciones">
+        <a routerLink="/catalogo" class="btn btn-primario">Explorar Catálogo</a>
+        @if (usuario()) {
+          <a routerLink="/panel" class="btn btn-secundario">Ir a mi Panel</a>
+        } @else {
+          <a routerLink="/registro" class="btn btn-secundario">Registra tu Emprendimiento</a>
+        }
+      </div>
+      <ul class="hero-confianza" aria-label="Beneficios de la plataforma">
+        <li><span aria-hidden="true">✔</span> Comercio local verificado</li>
+        <li><span aria-hidden="true">✔</span> Contacto directo sin intermediarios</li>
+        <li><span aria-hidden="true">✔</span> Registro gratuito</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2. Categorías -->
+  <section class="seccion" aria-labelledby="categorias-titulo">
+    <h2 id="categorias-titulo">Explora por categorías</h2>
+    <p class="seccion-subtitulo">Encuentra rápidamente el tipo de negocio que buscas.</p>
+
+    @if (cargandoCategorias()) {
+      <p class="estado" role="status">Cargando categorías...</p>
+    } @else if (categorias().length === 0) {
+      <p class="estado">Las categorías estarán disponibles muy pronto.</p>
+    } @else {
+      <ul class="categorias-lista">
+        @for (cat of categorias(); track cat.id) {
+          <li>
+            <a
+              class="categoria-chip"
+              routerLink="/catalogo"
+              [queryParams]="{ categoria: cat.id }"
+              [attr.title]="cat.descripcion || cat.nombre"
+            >
+              {{ cat.nombre }}
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <!-- 3. Destacados -->
+  <section class="seccion seccion-alt" aria-labelledby="destacados-titulo">
+    <h2 id="destacados-titulo">Emprendimientos destacados</h2>
+    <p class="seccion-subtitulo">Una muestra de los negocios publicados en Impulsa Ipiales.</p>
+
+    @if (cargandoDestacados()) {
+      <div class="estado" role="status" aria-live="polite">
+        <div class="spinner"></div>
+        <p>Cargando emprendimientos...</p>
+      </div>
+    } @else if (errorDestacados()) {
+      <div class="estado estado-error" role="alert">
+        <p>{{ errorDestacados() }}</p>
+        <button type="button" class="btn btn-borde" (click)="cargarDestacados()">Reintentar</button>
+      </div>
+    } @else if (destacados().length === 0) {
+      <div class="estado">
+        <p>
+          Aún no hay negocios publicados. ¡Sé el primero en mostrar tu emprendimiento en la vitrina!
+        </p>
+        @if (!usuario()) {
+          <a routerLink="/registro" class="btn btn-primario">Registrar mi emprendimiento</a>
+        }
+      </div>
+    } @else {
+      <div class="destacados-grid">
+        @for (emp of destacados(); track emp.id) {
+          <article class="tarjeta">
+            @if (emp.imagen_url) {
+              <img class="tarjeta-imagen" [src]="emp.imagen_url" [alt]="'Imagen de ' + emp.nombre" loading="lazy" />
+            } @else {
+              <div class="tarjeta-imagen tarjeta-imagen-vacia" aria-hidden="true">
+                {{ emp.nombre.charAt(0).toUpperCase() }}
+              </div>
+            }
+            <div class="tarjeta-cuerpo">
+              @if (emp.categoria) {
+                <span class="tarjeta-categoria">{{ emp.categoria }}</span>
+              }
+              <h3>{{ emp.nombre }}</h3>
+              <p>{{ resumir(emp.descripcion) }}</p>
+              <a [routerLink]="['/catalogo', emp.id]" class="tarjeta-enlace">Ver vitrina →</a>
+            </div>
+          </article>
+        }
+      </div>
+      <div class="destacados-pie">
+        <a routerLink="/catalogo" class="btn btn-borde">Ver todo el catálogo</a>
+      </div>
+    }
+  </section>
+
+  <!-- 4. Cómo funciona -->
+  <section class="seccion" aria-labelledby="como-titulo">
+    <h2 id="como-titulo">¿Cómo funciona Impulsa Ipiales?</h2>
+    <div class="pasos-columnas">
+      <div class="pasos-bloque">
+        <h3>Para compradores</h3>
+        <ol class="pasos">
+          <li><strong>Explora</strong> el catálogo de negocios y servicios locales.</li>
+          <li><strong>Filtra</strong> por nombre o categoría para encontrar lo que necesitas.</li>
+          <li><strong>Contacta directo</strong> por WhatsApp, teléfono o redes sociales.</li>
+        </ol>
+      </div>
+      <div class="pasos-bloque">
+        <h3>Para emprendedores</h3>
+        <ol class="pasos">
+          <li><strong>Crea tu cuenta</strong> de forma gratuita.</li>
+          <li><strong>Registra tu negocio</strong> y tus productos o servicios.</li>
+          <li><strong>Publica</strong> tu oferta una vez sea verificada por moderación.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Banner de cierre -->
+  <section class="cierre" aria-labelledby="cierre-titulo">
+    <h2 id="cierre-titulo">Digitaliza tu negocio local</h2>
+    <p>Únete a Impulsa Ipiales y haz que más personas conozcan lo que ofreces.</p>
+    @if (usuario()) {
+      <a routerLink="/panel" class="btn btn-primario">Ir a mi Panel</a>
+    } @else {
+      <a routerLink="/registro" class="btn btn-primario">Crear mi cuenta gratis</a>
+    }
+  </section>
+
+  <footer class="pie">
+    <p class="pie-marca"><strong>Impulsa Ipiales</strong> · Vitrina digital del comercio y emprendimiento local</p>
+    <nav aria-label="Enlaces rápidos">
+      <a routerLink="/">Inicio</a>
+      <a routerLink="/catalogo">Catálogo</a>
+      <a routerLink="/login">Iniciar sesión</a>
+      <a routerLink="/registro">Registrarse</a>
+    </nav>
+    <p class="pie-copy">© {{ anioActual }} Impulsa Ipiales · Ipiales, Nariño</p>
+  </footer>
+</main>
