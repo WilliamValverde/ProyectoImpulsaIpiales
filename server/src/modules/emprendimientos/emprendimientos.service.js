@@ -2,6 +2,7 @@
 
 const emprendimientosRepository = require('./emprendimientos.repository');
 const categoriasRepository = require('../categorias/categorias.repository');
+const { eliminarArchivoPorUrl } = require('../../middlewares/upload-imagen');
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const REGEX_URL_HTTP = /^https?:\/\/.+/i;
@@ -184,12 +185,15 @@ async function obtenerPorUsuario(idUsuario) {
  * @param {object} datos
  * @returns {Promise<{ id: number, estado: string }>}
  */
-async function registrar(idUsuario, datos = {}) {
+async function registrar(idUsuario, datos = {}, imagenUrl = null) {
     const datosNormalizados = await validarYNormalizarDatos(datos);
 
     try {
-        const id = await emprendimientosRepository.crear(idUsuario, datosNormalizados);
-        return { id, estado: 'pendiente_revision' };
+        const id = await emprendimientosRepository.crear(idUsuario, {
+            ...datosNormalizados,
+            imagen_url: imagenUrl,
+        });
+        return { id, estado: 'pendiente_revision', imagen_url: imagenUrl };
     } catch (err) {
         // ER_DUP_ENTRY indica que el usuario ya tiene un emprendimiento (UNIQUE id_usuario)
         if (err.code === 'ER_DUP_ENTRY') {
@@ -210,7 +214,7 @@ async function registrar(idUsuario, datos = {}) {
  * @param {object} datos
  * @returns {Promise<{ estado: string }>}
  */
-async function actualizarEmprendimiento(idUsuario, datos = {}) {
+async function actualizarEmprendimiento(idUsuario, datos = {}, imagenUrl = null) {
     const emprendimientoExistente = await emprendimientosRepository.obtenerPorUsuario(idUsuario);
     if (!emprendimientoExistente) {
         const error = new Error('No se encontró un emprendimiento asociado a tu cuenta para actualizar.');
@@ -220,9 +224,18 @@ async function actualizarEmprendimiento(idUsuario, datos = {}) {
 
     const datosNormalizados = await validarYNormalizarDatos(datos);
 
-    await emprendimientosRepository.actualizarPorUsuario(idUsuario, datosNormalizados);
+    // Si no llega imagen nueva se conserva la existente (imagen_url = COALESCE(?, imagen_url))
+    await emprendimientosRepository.actualizarPorUsuario(idUsuario, {
+        ...datosNormalizados,
+        imagen_url: imagenUrl,
+    });
 
-    return { estado: 'pendiente_revision' };
+    // Limpia del disco la imagen anterior cuando fue reemplazada
+    if (imagenUrl && emprendimientoExistente.imagen_url !== imagenUrl) {
+        eliminarArchivoPorUrl(emprendimientoExistente.imagen_url);
+    }
+
+    return { estado: 'pendiente_revision', imagen_url: imagenUrl ?? emprendimientoExistente.imagen_url ?? null };
 }
 
 /**

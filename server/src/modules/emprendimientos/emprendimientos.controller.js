@@ -1,6 +1,7 @@
 'use strict';
 
 const emprendimientosService = require('./emprendimientos.service');
+const { obtenerImagenUrl, eliminarArchivoPorUrl } = require('../../middlewares/upload-imagen');
 
 /**
  * GET /api/v1/emprendimientos/mi-perfil
@@ -28,13 +29,15 @@ async function obtenerMiPerfil(req, res, next) {
  * - 409 Conflict → ya existe un emprendimiento para este usuario
  */
 async function crear(req, res, next) {
+    const imagenUrl = obtenerImagenUrl(req);
     try {
-        const resultado = await emprendimientosService.registrar(req.user.id, req.body);
+        const resultado = await emprendimientosService.registrar(req.user.id, req.body, imagenUrl);
         res.status(201).json({
             message: 'Emprendimiento registrado correctamente. Quedará en revisión antes de publicarse.',
             data: resultado,
         });
     } catch (error) {
+        eliminarArchivoPorUrl(imagenUrl);
         if (error.status === 400) {
             return res.status(400).json({ message: error.message });
         }
@@ -54,13 +57,15 @@ async function crear(req, res, next) {
  * - 404 Not Found → el usuario no tiene emprendimiento
  */
 async function actualizar(req, res, next) {
+    const imagenUrl = obtenerImagenUrl(req);
     try {
-        const resultado = await emprendimientosService.actualizarEmprendimiento(req.user.id, req.body);
+        const resultado = await emprendimientosService.actualizarEmprendimiento(req.user.id, req.body, imagenUrl);
         res.status(200).json({
             message: 'Emprendimiento actualizado correctamente. Quedará en revisión antes de publicarse.',
             data: resultado,
         });
     } catch (error) {
+        eliminarArchivoPorUrl(imagenUrl);
         if (error.status === 400 || error.status === 404) {
             return res.status(error.status).json({ message: error.message });
         }

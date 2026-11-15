@@ -3,8 +3,10 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { LucideRefreshCw } from '@lucide/angular';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
 import {
     AccionModeracionTipo,
     EmprendimientoModeracion,
@@ -24,7 +26,7 @@ export type PestanaModeracion =
 @Component({
     selector: 'app-bandeja-moderacion-page',
     standalone: true,
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [CommonModule, FormsModule, RouterLink, ImagenNegocioComponent, LucideRefreshCw],
     templateUrl: './bandeja-moderacion-page.html',
     styleUrl: './bandeja-moderacion-page.css',
 })

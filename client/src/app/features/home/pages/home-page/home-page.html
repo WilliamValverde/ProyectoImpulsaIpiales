@@ -17,9 +17,9 @@
         }
       </div>
       <ul class="hero-confianza" aria-label="Beneficios de la plataforma">
-        <li><span aria-hidden="true">✔</span> Comercio local verificado</li>
-        <li><span aria-hidden="true">✔</span> Contacto directo sin intermediarios</li>
-        <li><span aria-hidden="true">✔</span> Registro gratuito</li>
+        <li><svg lucideCircleCheck [size]="18" aria-hidden="true"></svg> Comercio local verificado</li>
+        <li><svg lucideCircleCheck [size]="18" aria-hidden="true"></svg> Contacto directo sin intermediarios</li>
+        <li><svg lucideCircleCheck [size]="18" aria-hidden="true"></svg> Registro gratuito</li>
       </ul>
     </div>
   </section>
@@ -79,20 +79,16 @@
       <div class="destacados-grid">
         @for (emp of destacados(); track emp.id) {
           <article class="tarjeta">
-            @if (emp.imagen_url) {
-              <img class="tarjeta-imagen" [src]="emp.imagen_url" [alt]="'Imagen de ' + emp.nombre" loading="lazy" />
-            } @else {
-              <div class="tarjeta-imagen tarjeta-imagen-vacia" aria-hidden="true">
-                {{ emp.nombre.charAt(0).toUpperCase() }}
-              </div>
-            }
+            <div class="tarjeta-imagen">
+              <app-imagen-negocio [url]="emp.imagen_url" [alt]="'Imagen de ' + emp.nombre" tipo="negocio" />
+            </div>
             <div class="tarjeta-cuerpo">
               @if (emp.categoria) {
                 <span class="tarjeta-categoria">{{ emp.categoria }}</span>
               }
               <h3>{{ emp.nombre }}</h3>
               <p>{{ resumir(emp.descripcion) }}</p>
-              <a [routerLink]="['/catalogo', emp.id]" class="tarjeta-enlace">Ver vitrina →</a>
+              <a [routerLink]="['/catalogo', emp.id]" class="tarjeta-enlace">Ver vitrina <svg lucideArrowRight [size]="16" aria-hidden="true"></svg></a>
             </div>
           </article>
         }

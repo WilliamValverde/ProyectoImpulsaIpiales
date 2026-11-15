@@ -4,6 +4,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { LucideArrowRight, LucideSearch, LucideStore } from '@lucide/angular';
+
+import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
 
 import { EmprendimientoPublico } from '../../models/emprendimiento-publico.model';
 import { Categoria } from '../../models/categoria.model';
@@ -13,7 +16,7 @@ import { CategoriasApiService } from '../../data-access/categorias-api.service';
 @Component({
   selector: 'app-catalogo-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, LucideArrowRight, LucideSearch, LucideStore, ImagenNegocioComponent],
   templateUrl: './catalogo-page.html',
   styleUrl: './catalogo-page.css',
 })

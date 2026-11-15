@@ -15,6 +15,7 @@
 .hero h1 { font-size: clamp(1.8rem, 4.5vw, 3rem); line-height: 1.15; margin: 0 0 1rem; }
 .hero-subtitulo { font-size: 1.1rem; line-height: 1.55; margin: 0 auto 1.75rem; max-width: 680px; color: #e0f2fe; }
 .hero-acciones { display: flex; flex-wrap: wrap; gap: 0.9rem; justify-content: center; }
+.hero-confianza li { display: inline-flex; align-items: center; gap: 0.4rem; }
 .hero-confianza { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; justify-content: center; padding: 0; margin: 2rem 0 0; font-size: 0.92rem; color: #e0f2fe; }
 
 .seccion { max-width: 1100px; margin: 0 auto; padding: 3rem 1.5rem; }
@@ -34,13 +35,12 @@
 
 .destacados-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; }
 .tarjeta { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
-.tarjeta-imagen { width: 100%; height: 160px; object-fit: cover; display: block; }
-.tarjeta-imagen-vacia { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #bfdbfe, #93c5fd); color: #1e3a8a; font-size: 3rem; font-weight: 700; }
+.tarjeta-imagen { width: 100%; height: 160px; }
 .tarjeta-cuerpo { padding: 1rem 1.1rem 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; flex: 1; }
 .tarjeta-categoria { align-self: flex-start; font-size: 0.75rem; font-weight: 600; background: #dcfce7; color: #166534; padding: 0.15rem 0.6rem; border-radius: 999px; }
 .tarjeta h3 { margin: 0; font-size: 1.1rem; }
 .tarjeta p { margin: 0; color: #475569; font-size: 0.92rem; line-height: 1.45; flex: 1; }
-.tarjeta-enlace { color: #2563eb; font-weight: 600; text-decoration: none; margin-top: 0.4rem; }
+.tarjeta-enlace { display: inline-flex; align-items: center; gap: 0.4rem; color: #2563eb; font-weight: 600; text-decoration: none; margin-top: 0.4rem; }
 .tarjeta-enlace:hover { text-decoration: underline; }
 .destacados-pie { text-align: center; margin-top: 1.75rem; }
 

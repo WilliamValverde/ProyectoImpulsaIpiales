@@ -133,8 +133,8 @@ async function crear(idUsuario, datos) {
         `INSERT INTO emprendimientos
             (id_usuario, nombre, descripcion, id_categoria_emprendimiento,
              telefono, correo_contacto, whatsapp, instagram_url, facebook_url,
-             sitio_web_url, estado)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente_revision')`,
+             sitio_web_url, imagen_url, estado)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente_revision')`,
         [
             idUsuario,
             nombre,
@@ -146,6 +146,7 @@ async function crear(idUsuario, datos) {
             instagram_url,
             facebook_url,
             sitio_web_url,
+            datos.imagen_url ?? null,
         ]
     );
 
@@ -207,6 +208,7 @@ async function actualizarPorUsuario(idUsuario, datos) {
              instagram_url = ?,
              facebook_url = ?,
              sitio_web_url = ?,
+             imagen_url = COALESCE(?, imagen_url),
              estado = 'pendiente_revision'
          WHERE id_usuario = ?`,
         [
@@ -219,6 +221,7 @@ async function actualizarPorUsuario(idUsuario, datos) {
             instagram_url,
             facebook_url,
             sitio_web_url,
+            datos.imagen_url ?? null,
             idUsuario,
         ]
     );

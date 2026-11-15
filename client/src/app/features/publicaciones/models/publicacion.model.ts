@@ -20,7 +20,6 @@ export interface CrearPublicacionDto {
     descripcion?: string | null;
     precio?: number | null;
     id_categoria_publicacion?: number | null;
-    imagen_url?: string | null;
 }
 
 export interface ActualizarPublicacionDto {

@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LucideArrowRight, LucideCircleCheck } from '@lucide/angular';
 import { finalize } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -7,6 +8,7 @@ import { CategoriasApiService } from '../../../catalog/data-access/categorias-ap
 import { EmprendimientosApiService } from '../../../catalog/data-access/emprendimientos-api.service';
 import { Categoria } from '../../../catalog/models/categoria.model';
 import { EmprendimientoPublico } from '../../../catalog/models/emprendimiento-publico.model';
+import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
 
 const MAX_DESTACADOS = 6;
 const MAX_CARACTERES_DESCRIPCION = 120;
@@ -14,7 +16,7 @@ const MAX_CARACTERES_DESCRIPCION = 120;
 @Component({
   selector: 'app-home-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, LucideArrowRight, LucideCircleCheck, ImagenNegocioComponent],
   templateUrl: './home-page.html',
   styleUrl: './home-page.css',
 })

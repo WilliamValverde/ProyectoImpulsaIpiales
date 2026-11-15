@@ -23,3 +23,8 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+
+# Imagenes subidas por usuarios (se conserva solo .gitkeep)
+server/uploads/*
+!server/uploads/.gitkeep

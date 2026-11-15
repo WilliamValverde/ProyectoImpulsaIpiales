@@ -2,6 +2,7 @@ import { Component, HostListener, inject, input, output, signal } from '@angular
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormControl, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { LucideCircleCheck, LucideFlag } from '@lucide/angular';
 
 import { ReportesApiService } from '../../data-access/reportes-api.service';
 import { OPCIONES_MOTIVOS_REPORTE, CrearReporteDto } from '../../models/reporte.model';
@@ -9,7 +10,7 @@ import { OPCIONES_MOTIVOS_REPORTE, CrearReporteDto } from '../../models/reporte.
 @Component({
   selector: 'app-reporte-modal',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, LucideCircleCheck, LucideFlag],
   templateUrl: './reporte-modal.html',
   styleUrl: './reporte-modal.css',
 })

@@ -351,3 +351,18 @@
     font-weight: 600;
 }
 
+.item-imagen {
+    width: 100%;
+    max-width: 280px;
+    height: 160px;
+    margin: 0.75rem 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.btn-recargar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}

@@ -152,6 +152,7 @@ async function actualizarPorUsuarioYId(idUsuario, idProducto, datos) {
         descripcion = null,
         precio = null,
         id_categoria_publicacion = null,
+        imagen_url = null,
     } = datos;
 
     const [result] = await pool.execute(
@@ -163,9 +164,10 @@ async function actualizarPorUsuarioYId(idUsuario, idProducto, datos) {
              p.descripcion              = ?,
              p.precio                   = ?,
              p.id_categoria_publicacion = ?,
+             p.imagen_url               = COALESCE(?, p.imagen_url),
              p.estado                   = 'pendiente_revision'
          WHERE p.id_producto = ? AND e.id_usuario = ?`,
-        [tipo, nombre, descripcion, precio, id_categoria_publicacion, idProducto, idUsuario]
+        [tipo, nombre, descripcion, precio, id_categoria_publicacion, imagen_url, idProducto, idUsuario]
     );
 
     return result.affectedRows;

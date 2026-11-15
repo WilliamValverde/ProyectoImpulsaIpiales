@@ -9,6 +9,7 @@
         <div class="mod-header-acciones">
             <a routerLink="/panel" class="btn-volver">Ir a Mi Panel</a>
             <button type="button" class="btn-recargar" (click)="recargarTodo()" [disabled]="cargando() || procesandoAccion()">
+                <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
                 Actualizar datos
             </button>
         </div>
@@ -257,6 +258,10 @@
                                 </span>
                             </div>
 
+                            <div class="item-imagen">
+                                <app-imagen-negocio [url]="emp.imagen_url" [alt]="emp.nombre" tipo="negocio" [iconSize]="36" />
+                            </div>
+
                             <p class="item-descripcion">
                                 {{ emp.descripcion || 'Sin descripción registrada.' }}
                             </p>
@@ -369,6 +374,10 @@
                                 <span class="badge-estado" [attr.data-estado]="pub.estado">
                                     {{ formatearEstado(pub.estado) }}
                                 </span>
+                            </div>
+
+                            <div class="item-imagen">
+                                <app-imagen-negocio [url]="pub.imagen_url" [alt]="pub.nombre" [tipo]="pub.tipo" [iconSize]="36" />
                             </div>
 
                             <p class="item-descripcion">

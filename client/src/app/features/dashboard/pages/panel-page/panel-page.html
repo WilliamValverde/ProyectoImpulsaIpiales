@@ -248,7 +248,7 @@
     <!-- Exclusivo para administrador: Gestión y Moderación de la Plataforma -->
     <section class="tarjeta admin-gestion-card">
         <div class="admin-gestion-header">
-            <div class="admin-icono">🛡️</div>
+            <div class="admin-icono" aria-hidden="true"><svg lucideShieldCheck [size]="32" [strokeWidth]="1.75"></svg></div>
             <div>
                 <h2>Gestión y Moderación de la Plataforma</h2>
                 <p class="subtitulo-seccion">
@@ -260,21 +260,21 @@
 
         <div class="admin-funciones-grid">
             <div class="admin-funcion-item">
-                <span class="funcion-icono">📋</span>
+                <span class="funcion-icono" aria-hidden="true"><svg lucideClipboardList [size]="22"></svg></span>
                 <div>
                     <strong>Revisión de Emprendimientos</strong>
                     <p>Supervisa y aprueba nuevos perfiles comerciales antes de su publicación en el catálogo.</p>
                 </div>
             </div>
             <div class="admin-funcion-item">
-                <span class="funcion-icono">📦</span>
+                <span class="funcion-icono" aria-hidden="true"><svg lucidePackage [size]="22"></svg></span>
                 <div>
                     <strong>Moderación de Publicaciones</strong>
                     <p>Revisa productos y servicios, oculta contenidos indebidos o restablece publicaciones aptas.</p>
                 </div>
             </div>
             <div class="admin-funcion-item">
-                <span class="funcion-icono">⚠️</span>
+                <span class="funcion-icono" aria-hidden="true"><svg lucideTriangleExclamationPoint [size]="22"></svg></span>
                 <div>
                     <strong>Atención de Reportes</strong>
                     <p>Gestiona los reportes ciudadanos por infracción de normas o posible actividad ilícita.</p>
@@ -309,20 +309,25 @@
         @if (emprendimiento() && !modoEdicion() && !cargandoEmprendimiento()) {
         <div class="emprendimiento-header">
             <div class="emprendimiento-header-titulo">
-                <div class="placeholder-icono">🏪</div>
+                <div class="placeholder-icono" aria-hidden="true"><svg lucideStore [size]="28"></svg></div>
                 <h2>Mi Emprendimiento</h2>
             </div>
             <button type="button" class="btn-editar-perfil" (click)="iniciarEdicion()">
-                ✏️ Editar
+                <svg lucidePencil [size]="16" aria-hidden="true"></svg> Editar
             </button>
         </div>
 
         @if (emprendimiento()?.estado === 'pendiente_revision') {
         <div class="alerta alerta-info" role="status" style="margin-bottom: 1.25rem;">
-            ℹ️ Tu emprendimiento se encuentra en revisión por el equipo de moderación antes de publicarse en el
-            catálogo.
+            <svg lucideInfo [size]="18" aria-hidden="true"></svg>
+            <span>Tu emprendimiento se encuentra en revisión por el equipo de moderación antes de publicarse en el
+            catálogo.</span>
         </div>
         }
+
+        <div class="imagen-tarjeta-emp">
+            <app-imagen-negocio [url]="emprendimiento()?.imagen_url ?? null" [alt]="emprendimiento()?.nombre ?? ''" tipo="negocio" [iconSize]="48" />
+        </div>
 
         <div class="grid-datos">
             <div class="dato">
@@ -390,7 +395,7 @@
         @if ((mostrarFormEmprendimiento() || modoEdicion()) && !cargandoEmprendimiento()) {
         <div class="formulario-emprendimiento">
             <div class="emprendimiento-header">
-                <div class="placeholder-icono">🏪</div>
+                <div class="placeholder-icono" aria-hidden="true"><svg lucideStore [size]="28"></svg></div>
                 <div>
                     <h2>{{ modoEdicion() ? 'Editar Mi Emprendimiento' : 'Registrar Mi Emprendimiento' }}</h2>
                     <p class="placeholder-texto" style="margin-top:0.25rem;">
@@ -530,6 +535,28 @@
                     </div>
                 </fieldset>
 
+                <div class="campo campo-imagen">
+                    <label for="empImagen">Imagen del negocio (opcional)</label>
+                    <div class="imagen-subida">
+                        <div class="imagen-preview">
+                            <app-imagen-negocio [url]="previewImagenEmprendimiento()" alt="Vista previa de la imagen del negocio" tipo="negocio" [iconSize]="36" />
+                        </div>
+                        <div class="imagen-controles">
+                            <input #inputImgEmp id="empImagen" type="file" accept="image/jpeg,image/png,image/webp"
+                                (change)="onImagenEmprendimientoChange($event)" />
+                            <small class="ayuda-imagen">JPG, PNG o WEBP. Tamaño máximo: 3 MB.@if (modoEdicion() && !imagenEmprendimientoArchivo() && imagenEmprendimientoActual()) { Si no eliges otra, se conserva la imagen actual.}</small>
+                            @if (errorImagenEmprendimiento()) {
+                            <small class="error-campo" role="alert">{{ errorImagenEmprendimiento() }}</small>
+                            }
+                            @if (imagenEmprendimientoArchivo()) {
+                            <button type="button" class="btn-quitar-imagen" (click)="limpiarImagenEmprendimiento(inputImgEmp)">
+                                Quitar imagen seleccionada
+                            </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+
                 <div class="botones-fila" style="margin-top:1.25rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
                     <button type="submit" class="btn-mfa-activar" [disabled]="guardandoEmprendimiento()">
                         {{ guardandoEmprendimiento() ? (modoEdicion() ? 'Guardando cambios...' : 'Registrando...') :
@@ -552,7 +579,7 @@
     <section class="tarjeta estadisticas-card" style="margin-top: 1.5rem;">
         <div class="emprendimiento-header">
             <div class="emprendimiento-header-titulo">
-                <div class="placeholder-icono">📊</div>
+                <div class="placeholder-icono" aria-hidden="true"><svg lucideChartColumn [size]="28"></svg></div>
                 <div>
                     <h2>Estadísticas de mi negocio</h2>
                     <p class="placeholder-texto" style="margin: 0.25rem 0 0;">
@@ -566,7 +593,8 @@
                 (click)="cargarEstadisticas()"
                 [disabled]="cargandoEstadisticas()"
             >
-                {{ cargandoEstadisticas() ? 'Actualizando...' : '🔄 Actualizar métricas' }}
+                <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+                {{ cargandoEstadisticas() ? 'Actualizando...' : 'Actualizar métricas' }}
             </button>
         </div>
 
@@ -652,7 +680,7 @@
     <section class="tarjeta catalogo-card" style="margin-top: 1.5rem;">
         <div class="emprendimiento-header">
             <div class="emprendimiento-header-titulo">
-                <div class="placeholder-icono">📦</div>
+                <div class="placeholder-icono" aria-hidden="true"><svg lucidePackage [size]="28"></svg></div>
                 <div>
                     <h2>Mi Catálogo</h2>
                     <p class="placeholder-texto" style="margin: 0.25rem 0 0;">
@@ -727,6 +755,28 @@
                     <textarea id="pubDescripcion" formControlName="descripcion" rows="3" placeholder="Detalla las características, especificaciones o condiciones del servicio..."></textarea>
                 </div>
 
+                <div class="campo campo-imagen">
+                    <label for="pubImagen">Imagen del producto o servicio (opcional)</label>
+                    <div class="imagen-subida">
+                        <div class="imagen-preview">
+                            <app-imagen-negocio [url]="previewImagenPublicacion()" alt="Vista previa de la imagen de la publicación" [tipo]="formPublicacion.controls.tipo.value === 'servicio' ? 'servicio' : 'producto'" [iconSize]="36" />
+                        </div>
+                        <div class="imagen-controles">
+                            <input #inputImgPub id="pubImagen" type="file" accept="image/jpeg,image/png,image/webp"
+                                (change)="onImagenPublicacionChange($event)" />
+                            <small class="ayuda-imagen">JPG, PNG o WEBP. Tamaño máximo: 3 MB.@if (modoEdicionPublicacion() && !imagenPublicacionArchivo() && imagenPublicacionActual()) { Si no eliges otra, se conserva la imagen actual.}</small>
+                            @if (errorImagenPublicacion()) {
+                            <small class="error-campo" role="alert">{{ errorImagenPublicacion() }}</small>
+                            }
+                            @if (imagenPublicacionArchivo()) {
+                            <button type="button" class="btn-quitar-imagen" (click)="limpiarImagenPublicacion(inputImgPub)">
+                                Quitar imagen seleccionada
+                            </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+
                 <div class="botones-fila" style="margin-top:1.25rem; display:flex; gap:0.75rem; flex-wrap:wrap;">
                     <button type="submit" class="btn-mfa-activar" [disabled]="guardandoPublicacion()">
                         {{ guardandoPublicacion()
@@ -758,6 +808,9 @@
             @for (pub of publicaciones(); track pub.id_producto) {
             <div class="card-item-publicacion" style="border: 1px solid #e5e7eb; border-radius: 8px; padding: 1.25rem; background: #fafafa; display:flex; flex-direction:column; justify-content:space-between;">
                 <div>
+                    <div class="imagen-pub">
+                        <app-imagen-negocio [url]="pub.imagen_url" [alt]="pub.nombre" [tipo]="pub.tipo" [iconSize]="36" />
+                    </div>
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 0.5rem; gap: 0.5rem;">
                         <span class="badge" [class.badge-activo]="pub.tipo === 'producto'" [class.badge-inactivo]="pub.tipo === 'servicio'">
                             {{ pub.tipo === 'producto' ? 'Producto' : 'Servicio' }}
@@ -784,10 +837,10 @@
                 <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; display:flex; justify-content:flex-end; align-items:center; gap:0.5rem;">
                     @if (pub.estado !== 'retirado') {
                     <button type="button" class="btn-editar-perfil" style="padding: 0.4rem 0.85rem; font-size: 0.85rem;" (click)="iniciarEdicionPublicacion(pub)">
-                        ✏️ Editar
+                        <svg lucidePencil [size]="16" aria-hidden="true"></svg> Editar
                     </button>
                     <button type="button" class="btn-retirar-pub" (click)="retirarPublicacion(pub)">
-                        🗑️ Retirar
+                        <svg lucideTrash [size]="16" aria-hidden="true"></svg> Retirar
                     </button>
                     } @else {
                     <span style="font-size:0.85rem; color:#9ca3af; font-style:italic;">Publicación retirada</span>

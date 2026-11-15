@@ -10,7 +10,7 @@
     <!-- Barra de búsqueda y selector de categorías (HU-12) -->
     <div class="filtros-seccion">
       <div class="buscador-wrapper">
-        <span class="icono-busqueda" aria-hidden="true">🔍</span>
+        <span class="icono-busqueda" aria-hidden="true"><svg lucideSearch [size]="18"></svg></span>
         <input
           type="search"
           [formControl]="busquedaControl"
@@ -70,7 +70,7 @@
   } @else if (emprendimientos().length === 0) {
     @if (tieneFiltrosActivos()) {
       <div class="estado-vacio estado-sin-resultados">
-        <div class="icono-vacio">🔍</div>
+        <div class="icono-vacio" aria-hidden="true"><svg lucideSearch [size]="48" [strokeWidth]="1.5"></svg></div>
         <h2>No se encontraron resultados</h2>
         <p>
           No hay emprendimientos publicados que coincidan con los criterios de búsqueda seleccionados.
@@ -81,7 +81,7 @@
       </div>
     } @else {
       <div class="estado-vacio">
-        <div class="icono-vacio">🏪</div>
+        <div class="icono-vacio" aria-hidden="true"><svg lucideStore [size]="48" [strokeWidth]="1.5"></svg></div>
         <h2>No hay emprendimientos disponibles</h2>
         <p>
           Actualmente no hay emprendimientos en estado publicado. ¡Vuelve pronto para descubrir nuevas propuestas locales!
@@ -93,19 +93,7 @@
       @for (item of emprendimientos(); track item.id) {
         <article class="tarjeta-emprendimiento">
           <div class="tarjeta-imagen-wrapper">
-            @if (item.imagen_url) {
-              <img
-                [src]="item.imagen_url"
-                [alt]="item.nombre"
-                class="tarjeta-imagen"
-                loading="lazy"
-              />
-            } @else {
-              <div class="imagen-placeholder">
-                <span class="placeholder-icono">🏢</span>
-                <span class="placeholder-texto">Sin imagen</span>
-              </div>
-            }
+            <app-imagen-negocio [url]="item.imagen_url" [alt]="item.nombre" tipo="negocio" [iconSize]="44" />
             @if (item.categoria) {
               <span class="badge-categoria">{{ item.categoria }}</span>
             }
@@ -118,7 +106,7 @@
             </p>
             <div class="tarjeta-pie">
               <a [routerLink]="['/catalogo', item.id]" class="btn-ver-negocio">
-                Ver catálogo y contacto &rarr;
+                Ver catálogo y contacto <svg lucideArrowRight [size]="16" aria-hidden="true"></svg>
               </a>
             </div>
           </div>

@@ -2,13 +2,14 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
+import { LucideShieldCheck } from '@lucide/angular';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 
 @Component({
     selector: 'app-login-page',
     standalone: true,
-    imports: [ReactiveFormsModule, RouterLink],
+    imports: [ReactiveFormsModule, RouterLink, LucideShieldCheck],
     templateUrl: './login-page.html',
     styleUrl: './login-page.css',
 })

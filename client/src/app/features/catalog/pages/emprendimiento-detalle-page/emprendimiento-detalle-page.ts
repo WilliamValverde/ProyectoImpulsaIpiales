@@ -2,11 +2,20 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, catchError, finalize, forkJoin } from 'rxjs';
+import {
+  LucideFlag,
+  LucideMail,
+  LucideMapPin,
+  LucideMessageCircle,
+  LucidePackage,
+  LucidePhone,
+} from '@lucide/angular';
 
 import { EmprendimientosApiService } from '../../data-access/emprendimientos-api.service';
 import { EmprendimientoDetalle } from '../../models/emprendimiento-detalle.model';
 import { PublicacionCatalogo } from '../../models/publicacion-catalogo.model';
 import { ReporteModalComponent } from '../../components/reporte-modal/reporte-modal';
+import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
 import { EstadisticasService } from '../../../estadisticas/data-access/estadisticas.service';
 
 interface ReporteTarget {
@@ -19,7 +28,18 @@ interface ReporteTarget {
 @Component({
   selector: 'app-emprendimiento-detalle-page',
   standalone: true,
-  imports: [CommonModule, RouterLink, ReporteModalComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    ReporteModalComponent,
+    ImagenNegocioComponent,
+    LucideFlag,
+    LucideMail,
+    LucideMapPin,
+    LucideMessageCircle,
+    LucidePackage,
+    LucidePhone,
+  ],
   templateUrl: './emprendimiento-detalle-page.html',
   styleUrl: './emprendimiento-detalle-page.css',
 })

@@ -9,7 +9,7 @@
     >
       <header class="modal-header">
         <div class="modal-titulo-bloque">
-          <span class="icono-alerta" aria-hidden="true">🚩</span>
+          <span class="icono-alerta" aria-hidden="true"><svg lucideFlag [size]="22"></svg></span>
           <h2 id="modal-titulo" class="modal-titulo">
             Reportar {{ tipoObjetivo() === 'negocio' ? 'Emprendimiento' : (tipoObjetivo() === 'servicio' ? 'Servicio' : 'Producto') }}
           </h2>
@@ -27,7 +27,7 @@
 
       @if (enviado()) {
         <div class="modal-cuerpo cuerpo-exito">
-          <div class="icono-exito" aria-hidden="true">✅</div>
+          <div class="icono-exito" aria-hidden="true"><svg lucideCircleCheck [size]="52" [strokeWidth]="1.5"></svg></div>
           <h3>¡Reporte enviado exitosamente!</h3>
           <p>
             Agradecemos tu colaboración con la comunidad de <strong>Impulsa Ipiales</strong>.

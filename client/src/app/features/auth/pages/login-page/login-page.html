@@ -53,7 +53,7 @@
         </p>
     } @else {
         <div class="paso-mfa-contenedor">
-            <div class="mfa-icono">🛡️</div>
+            <div class="mfa-icono" aria-hidden="true"><svg lucideShieldCheck [size]="44" [strokeWidth]="1.5"></svg></div>
             <h1>Verificación en dos pasos</h1>
             <p class="intro">
                 @if (nombreUsuarioMfa()) {
