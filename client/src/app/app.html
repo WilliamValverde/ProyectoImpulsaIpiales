@@ -1,23 +1,25 @@
-<nav class="nav-principal">
-  <div class="nav-izq">
-    <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
-    <a routerLink="/catalogo" routerLinkActive="activo">Catálogo</a>
-    @if (authService.estaAutenticado()) {
-      <a routerLink="/panel" routerLinkActive="activo">Mi Panel</a>
-      @if (authService.usuario()?.rol === 'administrador') {
-        <a routerLink="/moderacion" routerLinkActive="activo">Bandeja de Moderación</a>
+@if (mostrarNavbar()) {
+  <nav class="nav-principal">
+    <div class="nav-izq">
+      <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
+      <a routerLink="/catalogo" routerLinkActive="activo">Catálogo</a>
+      @if (authService.estaAutenticado()) {
+        <a routerLink="/panel" routerLinkActive="activo">Mi Panel</a>
+        @if (authService.usuario()?.rol === 'administrador') {
+          <a routerLink="/moderacion" routerLinkActive="activo">Bandeja de Moderación</a>
+        }
       }
-    }
-  </div>
+    </div>
 
-  <div class="nav-der">
-    @if (authService.estaAutenticado()) {
-      <span class="nav-usuario">Hola, {{ authService.usuario()?.nombre }}</span>
-      <button type="button" class="btn-nav-logout" (click)="cerrarSesion()">Cerrar sesión</button>
-    } @else {
-      <a routerLink="/login" routerLinkActive="activo">Iniciar sesión</a>
-      <a routerLink="/registro" routerLinkActive="activo">Registrarse</a>
-    }
-  </div>
-</nav>
+    <div class="nav-der">
+      @if (authService.estaAutenticado()) {
+        <span class="nav-usuario">Hola, {{ authService.usuario()?.nombre }}</span>
+        <button type="button" class="btn-nav-logout" (click)="cerrarSesion()">Cerrar sesión</button>
+      } @else {
+        <a routerLink="/login" routerLinkActive="activo">Iniciar sesión</a>
+        <a routerLink="/registro" routerLinkActive="activo">Registrarse</a>
+      }
+    </div>
+  </nav>
+}
 <router-outlet />

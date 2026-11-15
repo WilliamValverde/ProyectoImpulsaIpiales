@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
     AbstractControl,
     FormBuilder,
@@ -9,6 +10,19 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import {
+    LucideArrowLeft,
+    LucideArrowRight,
+    LucideCircleCheck,
+    LucideCircleExclamationPoint,
+    LucideEye,
+    LucideEyeOff,
+    LucideLock,
+    LucideMail,
+    LucideSparkles,
+    LucideSprout,
+    LucideUser,
+} from '@lucide/angular';
 
 import { AuthApiService } from '../../data-access/auth-api.service';
 
@@ -34,7 +48,21 @@ function passwordsCoinciden(group: AbstractControl): ValidationErrors | null {
 @Component({
     selector: 'app-registro-page',
     standalone: true,
-    imports: [ReactiveFormsModule, RouterLink],
+    imports: [
+        ReactiveFormsModule,
+        RouterLink,
+        LucideArrowLeft,
+        LucideArrowRight,
+        LucideCircleCheck,
+        LucideCircleExclamationPoint,
+        LucideEye,
+        LucideEyeOff,
+        LucideLock,
+        LucideMail,
+        LucideSparkles,
+        LucideSprout,
+        LucideUser,
+    ],
     templateUrl: './registro-page.html',
     styleUrl: './registro-page.css',
 })
@@ -45,6 +73,8 @@ export class RegistroPageComponent {
     readonly enviando = signal(false);
     readonly errorServidor = signal<string | null>(null);
     readonly exito = signal<string | null>(null);
+    readonly mostrarPassword = signal(false);
+    readonly mostrarConfirmarPassword = signal(false);
 
     readonly form = this.fb.nonNullable.group(
         {
@@ -78,6 +108,29 @@ export class RegistroPageComponent {
         { validators: passwordsCoinciden }
     );
 
+    private readonly passwordValor = toSignal(
+        this.form.controls.password.valueChanges,
+        { initialValue: this.form.controls.password.value }
+    );
+
+    // Indicador reactivo alineado exactamente con los validadores de password
+    readonly requisitosPassword = computed(() => {
+        const valor = this.passwordValor() ?? '';
+        return {
+            longitud: valor.length >= 8 && valor.length <= 72,
+            letra: /[A-Za-z]/.test(valor),
+            numero: /\d/.test(valor),
+        };
+    });
+
+    toggleMostrarPassword(): void {
+        this.mostrarPassword.update((visible) => !visible);
+    }
+
+    toggleMostrarConfirmarPassword(): void {
+        this.mostrarConfirmarPassword.update((visible) => !visible);
+    }
+
     invalido(campo: 'nombre' | 'correo' | 'password' | 'confirmarPassword'): boolean {
         const control = this.form.controls[campo];
         return control.invalid && (control.touched || control.dirty);
@@ -110,6 +163,8 @@ export class RegistroPageComponent {
             .subscribe({
                 next: (respuesta) => {
                     this.exito.set(respuesta.message);
+                    this.mostrarPassword.set(false);
+                    this.mostrarConfirmarPassword.set(false);
                     this.form.reset();
                 },
                 error: (error: HttpErrorResponse) => {
@@ -117,6 +172,8 @@ export class RegistroPageComponent {
                         error.error?.message ??
                             'No fue posible crear la cuenta. Inténtalo de nuevo.'
                     );
+                    this.mostrarPassword.set(false);
+                    this.mostrarConfirmarPassword.set(false);
                     this.form.reset();
                 },
             });
