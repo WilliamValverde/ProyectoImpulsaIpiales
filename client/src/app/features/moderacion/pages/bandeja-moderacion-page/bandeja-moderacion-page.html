@@ -69,7 +69,7 @@
             (click)="cambiarPestana('reportes')"
         >
             <svg lucideFlag [size]="16" aria-hidden="true"></svg>
-            <span>Reportes ({{ resumen().reportesActivos }})</span>
+            <span>Reportes ({{ resumen().reportesPendientes }})</span>
         </button>
         <button
             type="button"
@@ -146,16 +146,16 @@
                             <div class="item-metadatos">
                                 <div>
                                     <strong>Elemento reportado:</strong>
-                                    {{ rep.objetivo.tipo === 'emprendimiento' ? 'Emprendimiento' : 'Publicación (' + rep.objetivo.subtipo + ')' }}
-                                    — <em>{{ rep.objetivo.nombre }}</em>
+                                    {{ rep.tipo_objetivo === 'emprendimiento' ? 'Emprendimiento' : 'Publicación (' + (rep.objetivo?.subtipo || 'oferta') + ')' }}
+                                    — <em>{{ rep.objetivo?.nombre || ('ID #' + rep.id_objetivo) }}</em>
                                 </div>
                                 <div>
-                                    <strong>Negocio asociado:</strong> {{ rep.objetivo.emprendimiento }}
+                                    <strong>Negocio asociado:</strong> {{ rep.objetivo?.emprendimiento || 'No especificado' }}
                                 </div>
                                 <div>
                                     <strong>Estado actual del contenido:</strong>
-                                    <span class="badge-estado" [attr.data-estado]="rep.objetivo.estado">
-                                        {{ formatearEstado(rep.objetivo.estado) }}
+                                    <span class="badge-estado" [attr.data-estado]="rep.objetivo?.estado">
+                                        {{ formatearEstado(rep.objetivo?.estado || 'desconocido') }}
                                     </span>
                                 </div>
                                 <div>
@@ -183,6 +183,17 @@
                                 />
 
                                 <div class="acciones-fila">
+                                    @if (rep.estado !== 'resuelto') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-exito"
+                                            [disabled]="procesandoAccion()"
+                                            (click)="cambiarEstadoReporte(rep, 'resuelto')"
+                                        >
+                                            <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                                            <span>Resolver reporte</span>
+                                        </button>
+                                    }
                                     @if (rep.estado === 'pendiente') {
                                         <button
                                             type="button"
@@ -212,7 +223,7 @@
                                         (click)="ejecutarAccionDesdeReporte(rep, 'ocultar')"
                                     >
                                         <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
-                                        <span>Ocultar contenido</span>
+                                        <span>{{ rep.tipo_objetivo === 'emprendimiento' ? 'Ocultar emprendimiento' : 'Ocultar publicación' }}</span>
                                     </button>
                                     <button
                                         type="button"

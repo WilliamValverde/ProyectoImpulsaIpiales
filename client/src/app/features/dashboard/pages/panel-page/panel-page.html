@@ -41,6 +41,9 @@
                 (click)="cambiarPestana('moderacion')">
                 <svg lucideClipboardCheck [size]="18" aria-hidden="true"></svg>
                 <span>Bandeja de Moderación</span>
+                @if (resumenModeracion()?.reportesPendientes; as repPend) {
+                <span class="sb-badge" aria-label="Reportes pendientes">{{ repPend }}</span>
+                }
             </button>
             <button type="button" class="sb-item" [class.active]="pestanaActiva() === 'seguridad'"
                 (click)="cambiarPestana('seguridad')">
@@ -169,7 +172,7 @@
 
             @if (usuario()?.rol === 'administrador') {
             @if (pestanaActiva() === 'moderacion') {
-            <app-bandeja-moderacion-page [embebido]="true" />
+            <app-bandeja-moderacion-page [embebido]="true" (resumenActualizado)="actualizarResumenModeracion($event)" />
             } @else if (pestanaActiva() === 'seguridad') {
             <ng-container *ngTemplateOutlet="bloqueSeguridad"></ng-container>
             } @else {

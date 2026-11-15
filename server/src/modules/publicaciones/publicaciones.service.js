@@ -277,10 +277,30 @@ async function retirarPublicacion(idUsuario, idPublicacion) {
     return { message: 'Publicación retirada correctamente.' };
 }
 
+/**
+ * Lista públicamente productos y servicios publicados pertenecientes a
+ * emprendimientos publicados, aplicando filtros opcionales del catálogo.
+ *
+ * @param {object} [query={}]
+ * @returns {Promise<Array<object>>}
+ */
+async function listarPublicacionesPublicas(query = {}) {
+    const { q, categoria, tipo, precioMin, precioMax, orden } = query;
+    return publicacionesRepository.listarPublicadas({
+        q: typeof q === 'string' ? q : undefined,
+        categoria,
+        tipo: typeof tipo === 'string' ? tipo.trim().toLowerCase() : undefined,
+        precioMin,
+        precioMax,
+        orden: typeof orden === 'string' ? orden.trim() : undefined,
+    });
+}
+
 module.exports = {
     crearPublicacion,
     actualizarPublicacion,
     retirarPublicacion,
     listarMisPublicaciones,
+    listarPublicacionesPublicas,
 };
 

@@ -3,12 +3,16 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EMPTY, catchError, finalize, forkJoin } from 'rxjs';
 import {
+  LucideArrowUpRight,
+  LucideChevronRight,
   LucideFlag,
+  LucideGlobe,
   LucideMail,
   LucideMapPin,
   LucideMessageCircle,
   LucidePackage,
   LucidePhone,
+  LucideShieldCheck,
 } from '@lucide/angular';
 
 import { EmprendimientosApiService } from '../../data-access/emprendimientos-api.service';
@@ -33,12 +37,16 @@ interface ReporteTarget {
     RouterLink,
     ReporteModalComponent,
     ImagenNegocioComponent,
+    LucideArrowUpRight,
+    LucideChevronRight,
     LucideFlag,
+    LucideGlobe,
     LucideMail,
     LucideMapPin,
     LucideMessageCircle,
     LucidePackage,
     LucidePhone,
+    LucideShieldCheck,
   ],
   templateUrl: './emprendimiento-detalle-page.html',
   styleUrl: './emprendimiento-detalle-page.css',
@@ -126,6 +134,21 @@ export class EmprendimientoDetallePageComponent implements OnInit {
   limpiarNumeroWhatsApp(numero: string | null | undefined): string {
     if (!numero) return '';
     return numero.replace(/\D/g, '');
+  }
+
+  urlWhatsApp(numero: string | null | undefined, mensaje: string): string {
+    const digitos = this.limpiarNumeroWhatsApp(numero);
+    if (!digitos) return '';
+    const normalizado =
+      digitos.length === 10 && digitos.startsWith('3') ? '57' + digitos : digitos;
+    return `https://wa.me/${normalizado}?text=${encodeURIComponent(mensaje)}`;
+  }
+
+  urlWhatsAppItem(emp: EmprendimientoDetalle, item: PublicacionCatalogo): string {
+    return this.urlWhatsApp(
+      emp.whatsapp || emp.telefono,
+      `Hola ${emp.nombre}, me interesa "${item.nombre}" que vi en Impulsa Ipiales.`,
+    );
   }
 
   formatearPrecio(precio: number | string | null | undefined): string {

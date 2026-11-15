@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
     AbstractControl,
@@ -58,6 +58,7 @@ import { EstadisticasMiNegocio } from '../../../estadisticas/models/estadisticas
 import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
 import { validarImagen } from '../../../../shared/utils/form-data';
 import { BandejaModeracionPageComponent } from '../../../moderacion/pages/bandeja-moderacion-page/bandeja-moderacion-page';
+import { ModeracionResumen, ModeracionService } from '../../../moderacion/moderacion.service';
 
 function precioValidoValidator(control: AbstractControl): ValidationErrors | null {
     if (control.value === null || control.value === undefined || control.value === '') {
@@ -163,10 +164,15 @@ export class PanelPageComponent implements OnInit {
     private readonly categoriasApiService = inject(CategoriasApiService);
     private readonly publicacionesService = inject(PublicacionesService);
     private readonly estadisticasService = inject(EstadisticasService);
+    private readonly moderacionService = inject(ModeracionService);
     readonly authService = inject(AuthService);
+
+    @ViewChild(BandejaModeracionPageComponent)
+    private bandejaModeracion?: BandejaModeracionPageComponent;
 
     readonly cerrandoSesion = signal(false);
     readonly usuario = this.authService.usuario;
+    readonly resumenModeracion = signal<ModeracionResumen | null>(null);
 
     // Navegación del Dashboard (Sidebar y pestañas)
     readonly pestanaActiva = signal<PestanaPanel>('resumen');
@@ -362,6 +368,7 @@ export class PanelPageComponent implements OnInit {
         if (this.usuario()?.rol === 'administrador') {
             this.politicaAceptada.set(true);
             this.cargandoPolitica.set(false);
+            this.cargarResumenModeracion();
         } else {
             this.verificarEstadoPolitica();
         }
@@ -371,6 +378,7 @@ export class PanelPageComponent implements OnInit {
                 if (res?.data?.rol === 'administrador') {
                     this.politicaAceptada.set(true);
                     this.cargandoPolitica.set(false);
+                    this.cargarResumenModeracion();
                     if (this.route.snapshot.queryParamMap.get('seccion') === 'moderacion') {
                         this.pestanaActiva.set('moderacion');
                     }
@@ -909,8 +917,24 @@ export class PanelPageComponent implements OnInit {
     // ─── Navegación visual del Dashboard ───────────────────────────────────────
 
     cambiarPestana(pestana: PestanaPanel): void {
+        const yaActiva = this.pestanaActiva() === pestana;
         this.pestanaActiva.set(pestana);
         this.sidebarAbierto.set(false);
+        if (pestana === 'moderacion' && yaActiva) {
+            this.bandejaModeracion?.recargarTodo();
+        }
+    }
+
+    cargarResumenModeracion(): void {
+        if (this.usuario()?.rol !== 'administrador') return;
+        this.moderacionService.obtenerResumen().subscribe({
+            next: (res) => this.resumenModeracion.set(res.data),
+            error: () => {},
+        });
+    }
+
+    actualizarResumenModeracion(resumen: ModeracionResumen): void {
+        this.resumenModeracion.set(resumen);
     }
 
     toggleSidebar(): void {

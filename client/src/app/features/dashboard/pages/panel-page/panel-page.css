@@ -36,6 +36,7 @@
 }
 .sb-item:hover { background: rgba(255, 255, 255, 0.1); color: #FFF; }
 .sb-item.active { background: var(--color-primary); color: #FFF; font-weight: 600; box-shadow: inset 3px 0 0 var(--color-accent-bright); }
+.sb-badge { margin-left: auto; padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--color-accent-bright); color: #064E3B; font-size: 0.72rem; font-weight: 700; }
 .sb-subtle { color: #A7F3D0; font-size: 0.84rem; }
 .sb-div { height: 1px; background: rgba(255, 255, 255, 0.12); margin: 0.5rem 0; }
 .sb-warn { display: flex; gap: 0.5rem; padding: 0.7rem; border-radius: var(--radius-md); background: rgba(245, 158, 11, 0.14); color: #FDE68A; font-size: 0.8rem; line-height: 1.4; }

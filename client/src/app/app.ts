@@ -1,12 +1,38 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  LucideLayoutDashboard,
+  LucideLayoutGrid,
+  LucideLogIn,
+  LucideLogOut,
+  LucideMapPin,
+  LucideSearch,
+  LucideShieldCheck,
+  LucideSprout,
+  LucideUserPlus,
+} from '@lucide/angular';
 import { filter, map, startWith } from 'rxjs';
 
 import { AuthService } from './core/auth/auth.service';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    ReactiveFormsModule,
+    LucideLayoutDashboard,
+    LucideLayoutGrid,
+    LucideLogIn,
+    LucideLogOut,
+    LucideMapPin,
+    LucideSearch,
+    LucideShieldCheck,
+    LucideSprout,
+    LucideUserPlus,
+  ],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -14,6 +40,10 @@ import { AuthService } from './core/auth/auth.service';
 export class App {
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
+
+  readonly busquedaGlobal = new FormControl('', { nonNullable: true });
+  readonly formBusqueda = new FormGroup({ q: this.busquedaGlobal });
+  readonly anioActual = new Date().getFullYear();
 
   private readonly urlActual = toSignal(
     this.router.events.pipe(
@@ -29,6 +59,13 @@ export class App {
     const rutaBase = this.urlActual().split('?')[0].split('#')[0];
     return rutaBase !== '/login' && rutaBase !== '/registro' && rutaBase !== '/panel';
   });
+
+  buscarEnCatalogo(): void {
+    const q = this.busquedaGlobal.value.trim();
+    this.router.navigate(['/catalogo'], {
+      queryParams: q ? { q } : {},
+    });
+  }
 
   cerrarSesion(): void {
     this.authService.logout().subscribe();

@@ -97,9 +97,23 @@ async function retirar(req, res, next) {
     }
 }
 
+/**
+ * GET /api/v1/publicaciones
+ * Listado público global de productos y servicios publicados con filtros opcionales.
+ */
+async function listarPublicas(req, res, next) {
+    try {
+        const resultado = await publicacionesService.listarPublicacionesPublicas(req.query);
+        res.status(200).json({ data: resultado });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     crear,
     listarMisPublicaciones,
+    listarPublicas,
     actualizar,
     retirar,
 };

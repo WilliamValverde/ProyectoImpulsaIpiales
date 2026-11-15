@@ -193,6 +193,102 @@ async function retirarPorUsuarioYId(idUsuario, idProducto) {
     return result.affectedRows;
 }
 
+const ORDENES_CATALOGO = {
+    recientes: 'COALESCE(p.fecha_publicacion, p.fecha_creacion) DESC, p.id_producto DESC',
+    precio_asc: '(p.precio IS NULL) ASC, p.precio ASC, p.id_producto DESC',
+    precio_desc: '(p.precio IS NULL) ASC, p.precio DESC, p.id_producto DESC',
+    nombre_asc: 'p.nombre ASC, p.id_producto DESC',
+};
+
+/**
+ * Lista todas las publicaciones en estado 'publicado' cuyo emprendimiento
+ * padre también esté 'publicado', aplicando filtros opcionales de catálogo.
+ *
+ * @param {{
+ *   q?: string,
+ *   categoria?: number|string,
+ *   tipo?: 'producto'|'servicio'|string,
+ *   precioMin?: number|string,
+ *   precioMax?: number|string,
+ *   orden?: string
+ * }} [filtros={}]
+ * @returns {Promise<Array<object>>}
+ */
+async function listarPublicadas(filtros = {}) {
+    const { q, categoria, tipo, precioMin, precioMax, orden } = filtros;
+    const condiciones = ["p.estado = 'publicado'", "e.estado = 'publicado'"];
+    const params = [];
+
+    if (typeof q === 'string' && q.trim().length > 0) {
+        const termino = q.trim();
+        condiciones.push(
+            "(p.nombre LIKE CONCAT('%', ?, '%') OR COALESCE(p.descripcion, '') LIKE CONCAT('%', ?, '%') OR e.nombre LIKE CONCAT('%', ?, '%'))"
+        );
+        params.push(termino, termino, termino);
+    }
+
+    if (categoria !== undefined && categoria !== null && categoria !== '') {
+        const idCat = Number(categoria);
+        if (Number.isInteger(idCat) && idCat > 0) {
+            condiciones.push(
+                '(p.id_categoria_publicacion = ? OR (p.id_categoria_publicacion IS NULL AND e.id_categoria_emprendimiento = ?))'
+            );
+            params.push(idCat, idCat);
+        }
+    }
+
+    if (tipo === 'producto' || tipo === 'servicio') {
+        condiciones.push('p.tipo = ?');
+        params.push(tipo);
+    }
+
+    if (precioMin !== undefined && precioMin !== null && precioMin !== '') {
+        const min = Number(precioMin);
+        if (Number.isFinite(min) && min >= 0) {
+            condiciones.push('p.precio IS NOT NULL AND p.precio >= ?');
+            params.push(min);
+        }
+    }
+
+    if (precioMax !== undefined && precioMax !== null && precioMax !== '') {
+        const max = Number(precioMax);
+        if (Number.isFinite(max) && max >= 0) {
+            condiciones.push('p.precio IS NOT NULL AND p.precio <= ?');
+            params.push(max);
+        }
+    }
+
+    const orderBy = ORDENES_CATALOGO[orden] || ORDENES_CATALOGO.recientes;
+
+    const [rows] = await pool.execute(
+        `SELECT
+            p.id_producto,
+            p.nombre,
+            p.descripcion,
+            p.tipo,
+            p.precio,
+            p.imagen_url,
+            p.id_emprendimiento,
+            e.nombre AS nombre_emprendimiento,
+            COALESCE(p.id_categoria_publicacion, e.id_categoria_emprendimiento) AS id_categoria,
+            COALESCE(cp.nombre, ce.nombre) AS nombre_categoria,
+            p.fecha_publicacion,
+            p.fecha_creacion
+        FROM productos_servicios p
+        JOIN emprendimientos e
+            ON p.id_emprendimiento = e.id_emprendimiento
+        LEFT JOIN categorias_publicaciones cp
+            ON p.id_categoria_publicacion = cp.id_categoria_publicacion
+        LEFT JOIN categorias_emprendimientos ce
+            ON e.id_categoria_emprendimiento = ce.id_categoria_emprendimiento
+        WHERE ${condiciones.join(' AND ')}
+        ORDER BY ${orderBy}`,
+        params
+    );
+
+    return rows;
+}
+
 module.exports = {
     crear,
     obtenerPorId,
@@ -201,5 +297,6 @@ module.exports = {
     obtenerPorEmprendimiento: listarPorEmprendimiento,
     actualizarPorUsuarioYId,
     retirarPorUsuarioYId,
+    listarPublicadas,
 };
 

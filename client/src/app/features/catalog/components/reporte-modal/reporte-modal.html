@@ -30,8 +30,10 @@
           <div class="icono-exito" aria-hidden="true"><svg lucideCircleCheck [size]="52" [strokeWidth]="1.5"></svg></div>
           <h3>¡Reporte enviado exitosamente!</h3>
           <p>
-            Agradecemos tu colaboración con la comunidad de <strong>Impulsa Ipiales</strong>.
-            Nuestro equipo de moderación examinará este contenido de conformidad con las políticas de publicación vigentes.
+            {{
+              mensajeExito() ||
+                'Agradecemos tu colaboración con la comunidad de Impulsa Ipiales. Nuestro equipo de moderación examinará este contenido de conformidad con las políticas de publicación vigentes.'
+            }}
           </p>
           <div class="modal-acciones-centradas">
             <button type="button" class="btn-principal" (click)="onCerrar()">
@@ -51,14 +53,14 @@
             </div>
           }
 
-          <form (ngSubmit)="enviarReporte()" novalidate>
+          <form [formGroup]="reporteForm" (ngSubmit)="enviarReporte()" novalidate>
             <div class="campo-grupo">
               <label for="motivo-select" class="campo-etiqueta">
                 Motivo del reporte <span class="requerido" aria-hidden="true">*</span>
               </label>
               <select
                 id="motivo-select"
-                [formControl]="motivoControl"
+                formControlName="motivo"
                 class="campo-select"
                 [class.campo-invalido]="motivoControl.invalid && motivoControl.touched"
                 aria-required="true"
@@ -84,7 +86,7 @@
               </div>
               <textarea
                 id="descripcion-textarea"
-                [formControl]="descripcionControl"
+                formControlName="descripcion"
                 rows="4"
                 maxlength="1500"
                 placeholder="Proporciona detalles que ayuden a nuestro equipo a comprender la situación..."

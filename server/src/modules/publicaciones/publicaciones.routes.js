@@ -8,7 +8,14 @@ const controller   = require('./publicaciones.controller');
 
 const router = express.Router();
 
-// Todos los endpoints de publicaciones requieren sesión autenticada con MFA verificado
+// ==========================================
+// Rutas Públicas
+// ==========================================
+// GET /api/v1/publicaciones
+// Listado global de productos y servicios publicados (con búsqueda, categoría, tipo, precio y orden)
+router.get('/', controller.listarPublicas);
+
+// Todos los endpoints de gestión privada requieren sesión autenticada con MFA verificado
 router.use(authenticate);
 
 // POST /api/v1/publicaciones
