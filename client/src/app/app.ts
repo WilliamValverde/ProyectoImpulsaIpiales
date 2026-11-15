@@ -24,10 +24,10 @@ export class App {
     { initialValue: this.router.url }
   );
 
-  // Las vistas de autenticación usan diseño split-screen a pantalla completa
+  // Las vistas de autenticación y el dashboard del panel usan sus propios layouts dedicados
   readonly mostrarNavbar = computed(() => {
     const rutaBase = this.urlActual().split('?')[0].split('#')[0];
-    return rutaBase !== '/login' && rutaBase !== '/registro';
+    return rutaBase !== '/login' && rutaBase !== '/registro' && rutaBase !== '/panel';
   });
 
   cerrarSesion(): void {

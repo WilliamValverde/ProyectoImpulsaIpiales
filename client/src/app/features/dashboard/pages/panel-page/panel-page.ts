@@ -10,16 +10,30 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import {
+    LucideArrowRight,
     LucideChartColumn,
+    LucideCircle,
+    LucideCircleCheck,
     LucideClipboardList,
+    LucideCopy,
+    LucideExternalLink,
+    LucideEye,
+    LucideFileText,
     LucideInfo,
+    LucideLayoutDashboard,
+    LucideLightbulb,
+    LucideLogOut,
+    LucideMenu,
     LucidePackage,
     LucidePencil,
+    LucidePlus,
     LucideRefreshCw,
     LucideShieldCheck,
+    LucideSprout,
     LucideStore,
     LucideTrash,
     LucideTriangleExclamationPoint,
+    LucideX,
 } from '@lucide/angular';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -91,6 +105,13 @@ function alMenosUnContactoValidator(group: AbstractControl): ValidationErrors | 
     return null;
 }
 
+export type PestanaPanel =
+    | 'resumen'
+    | 'emprendimiento'
+    | 'catalogo'
+    | 'estadisticas'
+    | 'seguridad';
+
 @Component({
     selector: 'app-panel-page',
     standalone: true,
@@ -99,16 +120,30 @@ function alMenosUnContactoValidator(group: AbstractControl): ValidationErrors | 
         ReactiveFormsModule,
         RouterLink,
         ImagenNegocioComponent,
+        LucideArrowRight,
         LucideChartColumn,
+        LucideCircle,
+        LucideCircleCheck,
         LucideClipboardList,
+        LucideCopy,
+        LucideExternalLink,
+        LucideEye,
+        LucideFileText,
         LucideInfo,
+        LucideLayoutDashboard,
+        LucideLightbulb,
+        LucideLogOut,
+        LucideMenu,
         LucidePackage,
         LucidePencil,
+        LucidePlus,
         LucideRefreshCw,
         LucideShieldCheck,
+        LucideSprout,
         LucideStore,
         LucideTrash,
         LucideTriangleExclamationPoint,
+        LucideX,
     ],
     templateUrl: './panel-page.html',
     styleUrl: './panel-page.css',
@@ -124,6 +159,42 @@ export class PanelPageComponent implements OnInit {
 
     readonly cerrandoSesion = signal(false);
     readonly usuario = this.authService.usuario;
+
+    // Navegación del Dashboard (Sidebar y pestañas)
+    readonly pestanaActiva = signal<PestanaPanel>('resumen');
+    readonly sidebarAbierto = signal(false);
+
+    readonly inicialesUsuario = computed(() => {
+        const nombre = this.usuario()?.nombre?.trim() ?? '';
+        if (!nombre) return 'II';
+        const partes = nombre.split(/\s+/).filter(Boolean);
+        if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+        return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
+    });
+
+    readonly progresoPerfil = computed(() => {
+        const cuenta = !!this.usuario();
+        const emp = this.emprendimiento();
+        const tieneEmprendimiento = !!emp;
+        const detallesCompletos = Boolean(emp?.descripcion?.trim() && emp?.imagen_url);
+        const tienePublicacion = this.publicaciones().length > 0;
+
+        let porcentaje = 0;
+        if (cuenta) porcentaje += 25;
+        if (tieneEmprendimiento) porcentaje += 25;
+        if (detallesCompletos) porcentaje += 25;
+        if (tienePublicacion) porcentaje += 25;
+
+        return {
+            porcentaje,
+            hitos: {
+                cuenta,
+                emprendimiento: tieneEmprendimiento,
+                detallesCompletos,
+                publicacion: tienePublicacion,
+            },
+        };
+    });
 
     // Estados para aceptación de políticas de publicación (HU-14)
     // El administrador no está sujeto a políticas de publicación
@@ -811,6 +882,35 @@ export class PanelPageComponent implements OnInit {
                 );
             },
         });
+    }
+
+    // ─── Navegación visual del Dashboard ───────────────────────────────────────
+
+    cambiarPestana(pestana: PestanaPanel): void {
+        this.pestanaActiva.set(pestana);
+        this.sidebarAbierto.set(false);
+    }
+
+    toggleSidebar(): void {
+        this.sidebarAbierto.update((abierto) => !abierto);
+    }
+
+    cerrarSidebar(): void {
+        this.sidebarAbierto.set(false);
+    }
+
+    irAEditarEmprendimiento(): void {
+        this.cambiarPestana('emprendimiento');
+        if (this.emprendimiento() && !this.modoEdicion()) {
+            this.iniciarEdicion();
+        }
+    }
+
+    irANuevaPublicacion(): void {
+        this.cambiarPestana('catalogo');
+        if (this.emprendimiento()) {
+            this.abrirFormPublicacion();
+        }
     }
 
     // ─── Autenticación y MFA ───────────────────────────────────────────────────
