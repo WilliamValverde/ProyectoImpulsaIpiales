@@ -1,4 +1,5 @@
-<main class="mod-container">
+<div class="mod-container" [class.mod-embebido]="embebido()">
+    @if (!embebido()) {
     <header class="mod-header">
         <div>
             <h1>Bandeja de Moderación Administrativa</h1>
@@ -10,10 +11,24 @@
             <a routerLink="/panel" class="btn-volver">Ir a Mi Panel</a>
             <button type="button" class="btn-recargar" (click)="recargarTodo()" [disabled]="cargando() || procesandoAccion()">
                 <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
-                Actualizar datos
+                <span>Actualizar datos</span>
             </button>
         </div>
     </header>
+    } @else {
+    <div class="mod-header-embebido">
+        <div>
+            <h2>Bandeja de Moderación</h2>
+            <p class="mod-subtitulo">
+                Supervisión de reportes, aprobación de perfiles comerciales, moderación de publicaciones y auditoría.
+            </p>
+        </div>
+        <button type="button" class="btn-recargar" (click)="recargarTodo()" [disabled]="cargando() || procesandoAccion()">
+            <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+            <span>Actualizar datos</span>
+        </button>
+    </div>
+    }
 
     <!-- Resumen rápido -->
     <section class="resumen-grid" aria-label="Resumen de pendientes">
@@ -53,7 +68,8 @@
             [class.activo]="pestanaActiva() === 'reportes'"
             (click)="cambiarPestana('reportes')"
         >
-            Reportes ({{ resumen().reportesActivos }})
+            <svg lucideFlag [size]="16" aria-hidden="true"></svg>
+            <span>Reportes ({{ resumen().reportesActivos }})</span>
         </button>
         <button
             type="button"
@@ -61,7 +77,8 @@
             [class.activo]="pestanaActiva() === 'emprendimientos'"
             (click)="cambiarPestana('emprendimientos')"
         >
-            Emprendimientos ({{ resumen().emprendimientosPendientes }})
+            <svg lucideStore [size]="16" aria-hidden="true"></svg>
+            <span>Emprendimientos ({{ resumen().emprendimientosPendientes }})</span>
         </button>
         <button
             type="button"
@@ -69,7 +86,8 @@
             [class.activo]="pestanaActiva() === 'publicaciones'"
             (click)="cambiarPestana('publicaciones')"
         >
-            Publicaciones ({{ resumen().publicacionesPendientes }})
+            <svg lucidePackage [size]="16" aria-hidden="true"></svg>
+            <span>Publicaciones ({{ resumen().publicacionesPendientes }})</span>
         </button>
         <button
             type="button"
@@ -77,7 +95,8 @@
             [class.activo]="pestanaActiva() === 'historial'"
             (click)="cambiarPestana('historial')"
         >
-            Historial de auditoría
+            <svg lucideClock [size]="16" aria-hidden="true"></svg>
+            <span>Historial de auditoría</span>
         </button>
     </nav>
 
@@ -85,7 +104,7 @@
     @if (pestanaActiva() === 'reportes') {
         <section class="panel-seccion">
             <div class="barra-filtros">
-                <h2>Bandeja de Reportes</h2>
+                <h3>Bandeja de Reportes</h3>
                 <div class="filtro-control">
                     <label for="filtroReportesSelect">Filtrar por estado:</label>
                     <select
@@ -113,7 +132,7 @@
                             <div class="item-encabezado">
                                 <div>
                                     <span class="badge-id">Reporte #{{ rep.id_reporte }}</span>
-                                    <h3>{{ formatearMotivo(rep.motivo) }}</h3>
+                                    <h4>{{ formatearMotivo(rep.motivo) }}</h4>
                                 </div>
                                 <span class="badge-estado" [attr.data-estado]="rep.estado">
                                     {{ formatearEstado(rep.estado) }}
@@ -171,7 +190,8 @@
                                             [disabled]="procesandoAccion()"
                                             (click)="cambiarEstadoReporte(rep, 'en_revision')"
                                         >
-                                            Marcar en revisión
+                                            <svg lucideClock [size]="15" aria-hidden="true"></svg>
+                                            <span>Marcar en revisión</span>
                                         </button>
                                     }
                                     @if (rep.estado !== 'descartado') {
@@ -181,7 +201,8 @@
                                             [disabled]="procesandoAccion()"
                                             (click)="cambiarEstadoReporte(rep, 'descartado')"
                                         >
-                                            Descartar reporte
+                                            <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                            <span>Descartar reporte</span>
                                         </button>
                                     }
                                     <button
@@ -190,7 +211,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="ejecutarAccionDesdeReporte(rep, 'ocultar')"
                                     >
-                                        Ocultar contenido
+                                        <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
+                                        <span>Ocultar contenido</span>
                                     </button>
                                     <button
                                         type="button"
@@ -198,7 +220,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="ejecutarAccionDesdeReporte(rep, 'rechazar')"
                                     >
-                                        Rechazar contenido
+                                        <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                        <span>Rechazar contenido</span>
                                     </button>
                                     @if (rep.tipo_objetivo === 'producto') {
                                         <button
@@ -207,7 +230,8 @@
                                             [disabled]="procesandoAccion()"
                                             (click)="ejecutarAccionDesdeReporte(rep, 'retirar')"
                                         >
-                                            Retirar publicación
+                                            <svg lucideTrash [size]="15" aria-hidden="true"></svg>
+                                            <span>Retirar publicación</span>
                                         </button>
                                     }
                                 </div>
@@ -223,7 +247,7 @@
     @if (pestanaActiva() === 'emprendimientos') {
         <section class="panel-seccion">
             <div class="barra-filtros">
-                <h2>Moderación de Emprendimientos</h2>
+                <h3>Moderación de Emprendimientos</h3>
                 <div class="filtro-control">
                     <label for="filtroEmpSelect">Filtrar por estado:</label>
                     <select
@@ -251,7 +275,7 @@
                             <div class="item-encabezado">
                                 <div>
                                     <span class="badge-id">ID #{{ emp.id_emprendimiento }} · {{ emp.categoria }}</span>
-                                    <h3>{{ emp.nombre }}</h3>
+                                    <h4>{{ emp.nombre }}</h4>
                                 </div>
                                 <span class="badge-estado" [attr.data-estado]="emp.estado">
                                     {{ formatearEstado(emp.estado) }}
@@ -299,7 +323,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="moderarEmprendimiento(emp, 'aprobar')"
                                     >
-                                        Aprobar
+                                        <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                                        <span>Aprobar</span>
                                     </button>
                                     <button
                                         type="button"
@@ -307,7 +332,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="moderarEmprendimiento(emp, 'rechazar')"
                                     >
-                                        Rechazar
+                                        <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                        <span>Rechazar</span>
                                     </button>
                                     <button
                                         type="button"
@@ -315,7 +341,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="moderarEmprendimiento(emp, 'ocultar')"
                                     >
-                                        Ocultar
+                                        <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
+                                        <span>Ocultar</span>
                                     </button>
                                     <button
                                         type="button"
@@ -323,7 +350,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="moderarEmprendimiento(emp, 'restablecer')"
                                     >
-                                        Restablecer
+                                        <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
+                                        <span>Restablecer</span>
                                     </button>
                                 </div>
                             </div>
@@ -338,7 +366,7 @@
     @if (pestanaActiva() === 'publicaciones') {
         <section class="panel-seccion">
             <div class="barra-filtros">
-                <h2>Moderación de Publicaciones (Productos y Servicios)</h2>
+                <h3>Moderación de Publicaciones (Productos y Servicios)</h3>
                 <div class="filtro-control">
                     <label for="filtroPubSelect">Filtrar por estado:</label>
                     <select
@@ -369,7 +397,7 @@
                                     <span class="badge-id">
                                         ID #{{ pub.id_producto }} · {{ pub.tipo === 'servicio' ? 'Servicio' : 'Producto' }} · {{ pub.categoria }}
                                     </span>
-                                    <h3>{{ pub.nombre }}</h3>
+                                    <h4>{{ pub.nombre }}</h4>
                                 </div>
                                 <span class="badge-estado" [attr.data-estado]="pub.estado">
                                     {{ formatearEstado(pub.estado) }}
@@ -417,7 +445,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="moderarPublicacion(pub, 'aprobar')"
                                     >
-                                        Aprobar
+                                        <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                                        <span>Aprobar</span>
                                     </button>
                                     <button
                                         type="button"
@@ -425,7 +454,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="moderarPublicacion(pub, 'rechazar')"
                                     >
-                                        Rechazar
+                                        <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                        <span>Rechazar</span>
                                     </button>
                                     <button
                                         type="button"
@@ -433,7 +463,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="moderarPublicacion(pub, 'ocultar')"
                                     >
-                                        Ocultar
+                                        <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
+                                        <span>Ocultar</span>
                                     </button>
                                     <button
                                         type="button"
@@ -441,7 +472,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="moderarPublicacion(pub, 'restablecer')"
                                     >
-                                        Restablecer
+                                        <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
+                                        <span>Restablecer</span>
                                     </button>
                                     <button
                                         type="button"
@@ -449,7 +481,8 @@
                                         [disabled]="procesandoAccion()"
                                         (click)="moderarPublicacion(pub, 'retirar')"
                                     >
-                                        Retirar
+                                        <svg lucideTrash [size]="15" aria-hidden="true"></svg>
+                                        <span>Retirar</span>
                                     </button>
                                 </div>
                             </div>
@@ -464,7 +497,7 @@
     @if (pestanaActiva() === 'historial') {
         <section class="panel-seccion">
             <div class="barra-filtros">
-                <h2>Historial de Acciones de Moderación (Auditoría)</h2>
+                <h3>Historial de Acciones de Moderación (Auditoría)</h3>
             </div>
 
             @if (cargando()) {
@@ -511,5 +544,4 @@
             }
         </section>
     }
-</main>
-
+</div>

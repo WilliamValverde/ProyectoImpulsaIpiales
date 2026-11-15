@@ -8,12 +8,14 @@ import {
     Validators,
 } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
     LucideArrowRight,
     LucideChartColumn,
     LucideCircle,
     LucideCircleCheck,
+    LucideClipboardCheck,
     LucideClipboardList,
     LucideCopy,
     LucideExternalLink,
@@ -55,6 +57,7 @@ import { EstadisticasService } from '../../../estadisticas/data-access/estadisti
 import { EstadisticasMiNegocio } from '../../../estadisticas/models/estadisticas.model';
 import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
 import { validarImagen } from '../../../../shared/utils/form-data';
+import { BandejaModeracionPageComponent } from '../../../moderacion/pages/bandeja-moderacion-page/bandeja-moderacion-page';
 
 function precioValidoValidator(control: AbstractControl): ValidationErrors | null {
     if (control.value === null || control.value === undefined || control.value === '') {
@@ -110,6 +113,7 @@ export type PestanaPanel =
     | 'emprendimiento'
     | 'catalogo'
     | 'estadisticas'
+    | 'moderacion'
     | 'seguridad';
 
 @Component({
@@ -120,10 +124,12 @@ export type PestanaPanel =
         ReactiveFormsModule,
         RouterLink,
         ImagenNegocioComponent,
+        BandejaModeracionPageComponent,
         LucideArrowRight,
         LucideChartColumn,
         LucideCircle,
         LucideCircleCheck,
+        LucideClipboardCheck,
         LucideClipboardList,
         LucideCopy,
         LucideExternalLink,
@@ -150,6 +156,8 @@ export type PestanaPanel =
 })
 export class PanelPageComponent implements OnInit {
     private readonly fb = inject(FormBuilder);
+    private readonly route = inject(ActivatedRoute);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly politicasService = inject(PoliticasService);
     private readonly emprendimientosService = inject(EmprendimientosService);
     private readonly categoriasApiService = inject(CategoriasApiService);
@@ -333,13 +341,24 @@ export class PanelPageComponent implements OnInit {
     }, { validators: [alMenosUnContactoValidator] });
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => {
+        this.destroyRef.onDestroy(() => {
             this.revocarUrl(this.imagenEmprendimientoBlob());
             this.revocarUrl(this.imagenPublicacionBlob());
         });
     }
 
     ngOnInit(): void {
+        this.route.queryParamMap
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((params) => {
+                if (
+                    params.get('seccion') === 'moderacion' &&
+                    this.usuario()?.rol === 'administrador'
+                ) {
+                    this.pestanaActiva.set('moderacion');
+                }
+            });
+
         if (this.usuario()?.rol === 'administrador') {
             this.politicaAceptada.set(true);
             this.cargandoPolitica.set(false);
@@ -352,6 +371,9 @@ export class PanelPageComponent implements OnInit {
                 if (res?.data?.rol === 'administrador') {
                     this.politicaAceptada.set(true);
                     this.cargandoPolitica.set(false);
+                    if (this.route.snapshot.queryParamMap.get('seccion') === 'moderacion') {
+                        this.pestanaActiva.set('moderacion');
+                    }
                 } else if (!this.politicaAceptada()) {
                     this.verificarEstadoPolitica();
                 } else {

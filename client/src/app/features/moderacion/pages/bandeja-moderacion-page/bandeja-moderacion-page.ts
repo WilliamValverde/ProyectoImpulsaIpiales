@@ -1,9 +1,20 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { LucideRefreshCw } from '@lucide/angular';
+import {
+    LucideBan,
+    LucideCheck,
+    LucideClock,
+    LucideEyeOff,
+    LucideFlag,
+    LucidePackage,
+    LucideRefreshCw,
+    LucideRotateCcw,
+    LucideStore,
+    LucideTrash,
+} from '@lucide/angular';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
@@ -26,7 +37,22 @@ export type PestanaModeracion =
 @Component({
     selector: 'app-bandeja-moderacion-page',
     standalone: true,
-    imports: [CommonModule, FormsModule, RouterLink, ImagenNegocioComponent, LucideRefreshCw],
+    imports: [
+        CommonModule,
+        FormsModule,
+        RouterLink,
+        ImagenNegocioComponent,
+        LucideBan,
+        LucideCheck,
+        LucideClock,
+        LucideEyeOff,
+        LucideFlag,
+        LucidePackage,
+        LucideRefreshCw,
+        LucideRotateCcw,
+        LucideStore,
+        LucideTrash,
+    ],
     templateUrl: './bandeja-moderacion-page.html',
     styleUrl: './bandeja-moderacion-page.css',
 })
@@ -34,6 +60,7 @@ export class BandejaModeracionPageComponent implements OnInit {
     private readonly moderacionService = inject(ModeracionService);
     readonly authService = inject(AuthService);
 
+    readonly embebido = input(false);
     readonly pestanaActiva = signal<PestanaModeracion>('reportes');
 
     readonly resumen = signal<ModeracionResumen>({

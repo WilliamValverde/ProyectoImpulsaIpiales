@@ -35,12 +35,13 @@
             <button type="button" class="sb-item" [class.active]="pestanaActiva() === 'resumen'"
                 (click)="cambiarPestana('resumen')">
                 <svg lucideLayoutDashboard [size]="18" aria-hidden="true"></svg>
-                <span>Panel de Supervisión</span>
+                <span>Resumen de Supervisión</span>
             </button>
-            <a routerLink="/moderacion" class="sb-item" (click)="cerrarSidebar()">
-                <svg lucideShieldCheck [size]="18" aria-hidden="true"></svg>
+            <button type="button" class="sb-item" [class.active]="pestanaActiva() === 'moderacion'"
+                (click)="cambiarPestana('moderacion')">
+                <svg lucideClipboardCheck [size]="18" aria-hidden="true"></svg>
                 <span>Bandeja de Moderación</span>
-            </a>
+            </button>
             <button type="button" class="sb-item" [class.active]="pestanaActiva() === 'seguridad'"
                 (click)="cambiarPestana('seguridad')">
                 <svg lucideShieldCheck [size]="18" aria-hidden="true"></svg>
@@ -167,7 +168,9 @@
             } @else {
 
             @if (usuario()?.rol === 'administrador') {
-            @if (pestanaActiva() === 'seguridad') {
+            @if (pestanaActiva() === 'moderacion') {
+            <app-bandeja-moderacion-page [embebido]="true" />
+            } @else if (pestanaActiva() === 'seguridad') {
             <ng-container *ngTemplateOutlet="bloqueSeguridad"></ng-container>
             } @else {
             <!-- Exclusivo para administrador: Gestión y Moderación de la Plataforma -->
@@ -212,10 +215,10 @@
                 </div>
 
                 <div class="row-gap">
-                    <a routerLink="/moderacion" class="btn btn-pri">
+                    <button type="button" class="btn btn-pri" (click)="cambiarPestana('moderacion')">
                         <span>Ir a la Bandeja de Moderación</span>
                         <svg lucideArrowRight [size]="16" aria-hidden="true"></svg>
-                    </a>
+                    </button>
                     <button type="button" class="btn btn-suave" (click)="cambiarPestana('seguridad')">
                         <svg lucideShieldCheck [size]="16" aria-hidden="true"></svg>
                         <span>Seguridad de cuenta (2FA)</span>
