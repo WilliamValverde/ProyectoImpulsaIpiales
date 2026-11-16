@@ -3,6 +3,7 @@
 const publicacionesRepository = require('./publicaciones.repository');
 const emprendimientosRepository = require('../emprendimientos/emprendimientos.repository');
 const categoriasRepository = require('../categorias/categorias.repository');
+const { eliminarArchivoPorUrl } = require('../../middlewares/upload-imagen');
 
 const TIPOS_VALIDOS = ['producto', 'servicio'];
 
@@ -16,7 +17,7 @@ const TIPOS_VALIDOS = ['producto', 'servicio'];
  * @param {object} datos
  * @returns {Promise<object>}
  */
-async function crearPublicacion(idUsuario, datos = {}) {
+async function crearPublicacion(idUsuario, datos = {}, imagenUrl = null) {
     // 1. Verificar titularidad de emprendimiento registrado (RNF-02)
     const emprendimiento = await emprendimientosRepository.obtenerPorUsuario(idUsuario);
     if (!emprendimiento) {
@@ -31,7 +32,6 @@ async function crearPublicacion(idUsuario, datos = {}) {
         descripcion: descripcionRaw,
         precio: precioRaw,
         id_categoria_publicacion: idCategoriaRaw,
-        imagen_url: imagenUrlRaw,
     } = datos;
 
     // 2. Validación de tipo ('producto' o 'servicio')
@@ -81,14 +81,13 @@ async function crearPublicacion(idUsuario, datos = {}) {
         idCategoria = idCatNum;
     }
 
-    // 6. Normalización de descripción e imagen_url
+    // 6. Normalización de descripción. La imagen solo proviene de la carga de archivo
+    //    validada por el middleware (se ignora cualquier imagen_url enviada en el cuerpo).
     const descripcion = typeof descripcionRaw === 'string' && descripcionRaw.trim().length > 0
         ? descripcionRaw.trim()
         : null;
 
-    const imagen_url = typeof imagenUrlRaw === 'string' && imagenUrlRaw.trim().length > 0
-        ? imagenUrlRaw.trim()
-        : null;
+    const imagen_url = imagenUrl || null;
 
     // 7. Persistir publicación en base de datos con estado forzado 'pendiente_revision'
     const idProducto = await publicacionesRepository.crear(emprendimiento.id_emprendimiento, {
@@ -108,6 +107,7 @@ async function crearPublicacion(idUsuario, datos = {}) {
         descripcion,
         precio,
         id_categoria_publicacion: idCategoria,
+        imagen_url,
         estado: 'pendiente_revision',
     };
 }
@@ -138,7 +138,7 @@ async function listarMisPublicaciones(idUsuario) {
  * @param {object} payload
  * @returns {Promise<object>}
  */
-async function actualizarPublicacion(idUsuario, idPublicacion, payload = {}) {
+async function actualizarPublicacion(idUsuario, idPublicacion, payload = {}, imagenUrl = null) {
     // 1. Verificar que la publicación existe
     const publicacion = await publicacionesRepository.obtenerPorId(idPublicacion);
     if (!publicacion) {
@@ -214,14 +214,21 @@ async function actualizarPublicacion(idUsuario, idPublicacion, payload = {}) {
         ? descripcionRaw.trim()
         : null;
 
-    // 8. Persistir actualización (fuerza estado = 'pendiente_revision')
+    // 8. Persistir actualización (fuerza estado = 'pendiente_revision').
+    //    Sin imagen nueva se conserva la existente (COALESCE en el repositorio).
     await publicacionesRepository.actualizarPorUsuarioYId(idUsuario, idPublicacion, {
         tipo: tipoNormalizado,
         nombre,
         descripcion,
         precio,
         id_categoria_publicacion: idCategoria,
+        imagen_url: imagenUrl,
     });
+
+    // Limpia del disco la imagen anterior cuando fue reemplazada
+    if (imagenUrl && publicacion.imagen_url !== imagenUrl) {
+        eliminarArchivoPorUrl(publicacion.imagen_url);
+    }
 
     return {
         id_producto: Number(idPublicacion),
@@ -230,6 +237,7 @@ async function actualizarPublicacion(idUsuario, idPublicacion, payload = {}) {
         descripcion,
         precio,
         id_categoria_publicacion: idCategoria,
+        imagen_url: imagenUrl ?? publicacion.imagen_url ?? null,
         estado: 'pendiente_revision',
     };
 }
@@ -269,10 +277,30 @@ async function retirarPublicacion(idUsuario, idPublicacion) {
     return { message: 'Publicación retirada correctamente.' };
 }
 
+/**
+ * Lista públicamente productos y servicios publicados pertenecientes a
+ * emprendimientos publicados, aplicando filtros opcionales del catálogo.
+ *
+ * @param {object} [query={}]
+ * @returns {Promise<Array<object>>}
+ */
+async function listarPublicacionesPublicas(query = {}) {
+    const { q, categoria, tipo, precioMin, precioMax, orden } = query;
+    return publicacionesRepository.listarPublicadas({
+        q: typeof q === 'string' ? q : undefined,
+        categoria,
+        tipo: typeof tipo === 'string' ? tipo.trim().toLowerCase() : undefined,
+        precioMin,
+        precioMax,
+        orden: typeof orden === 'string' ? orden.trim() : undefined,
+    });
+}
+
 module.exports = {
     crearPublicacion,
     actualizarPublicacion,
     retirarPublicacion,
     listarMisPublicaciones,
+    listarPublicacionesPublicas,
 };
 

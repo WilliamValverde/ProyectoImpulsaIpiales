@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 
 import { HomePageComponent } from './features/home/pages/home-page/home-page';
 import { CatalogoPageComponent } from './features/catalog/pages/catalogo-page/catalogo-page';
@@ -6,7 +7,6 @@ import { EmprendimientoDetallePageComponent } from './features/catalog/pages/emp
 import { RegistroPageComponent } from './features/auth/pages/registro-page/registro-page';
 import { LoginPageComponent } from './features/auth/pages/login-page/login-page';
 import { PanelPageComponent } from './features/dashboard/pages/panel-page/panel-page';
-import { BandejaModeracionPageComponent } from './features/moderacion/pages/bandeja-moderacion-page/bandeja-moderacion-page';
 import { authGuard } from './core/guards/auth.guard';
 import { adminGuard } from './core/guards/admin.guard';
 
@@ -39,8 +39,12 @@ export const routes: Routes = [
     },
     {
         path: 'moderacion',
-        component: BandejaModeracionPageComponent,
-        canActivate: [authGuard, adminGuard],
+        component: PanelPageComponent,
+        canActivate: [
+            authGuard,
+            adminGuard,
+            () => inject(Router).createUrlTree(['/panel'], { queryParams: { seccion: 'moderacion' } }),
+        ],
     },
     {
         path: '**',

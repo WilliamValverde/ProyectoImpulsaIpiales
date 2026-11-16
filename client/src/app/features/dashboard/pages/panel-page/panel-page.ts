@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
     AbstractControl,
@@ -8,7 +8,35 @@ import {
     Validators,
 } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+    LucideArrowRight,
+    LucideChartColumn,
+    LucideCircle,
+    LucideCircleCheck,
+    LucideClipboardCheck,
+    LucideClipboardList,
+    LucideCopy,
+    LucideExternalLink,
+    LucideEye,
+    LucideFileText,
+    LucideInfo,
+    LucideLayoutDashboard,
+    LucideLightbulb,
+    LucideLogOut,
+    LucideMenu,
+    LucidePackage,
+    LucidePencil,
+    LucidePlus,
+    LucideRefreshCw,
+    LucideShieldCheck,
+    LucideSprout,
+    LucideStore,
+    LucideTrash,
+    LucideTriangleExclamationPoint,
+    LucideX,
+} from '@lucide/angular';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { MfaConfiguracionData } from '../../../auth/models/auth.model';
@@ -27,6 +55,10 @@ import { Publicacion } from '../../../publicaciones/models/publicacion.model';
 import { Categoria } from '../../../catalog/models/categoria.model';
 import { EstadisticasService } from '../../../estadisticas/data-access/estadisticas.service';
 import { EstadisticasMiNegocio } from '../../../estadisticas/models/estadisticas.model';
+import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
+import { validarImagen } from '../../../../shared/utils/form-data';
+import { BandejaModeracionPageComponent } from '../../../moderacion/pages/bandeja-moderacion-page/bandeja-moderacion-page';
+import { ModeracionResumen, ModeracionService } from '../../../moderacion/moderacion.service';
 
 function precioValidoValidator(control: AbstractControl): ValidationErrors | null {
     if (control.value === null || control.value === undefined || control.value === '') {
@@ -77,24 +109,106 @@ function alMenosUnContactoValidator(group: AbstractControl): ValidationErrors | 
     return null;
 }
 
+export type PestanaPanel =
+    | 'resumen'
+    | 'emprendimiento'
+    | 'catalogo'
+    | 'estadisticas'
+    | 'moderacion'
+    | 'seguridad';
+
 @Component({
     selector: 'app-panel-page',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, RouterLink],
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        RouterLink,
+        ImagenNegocioComponent,
+        BandejaModeracionPageComponent,
+        LucideArrowRight,
+        LucideChartColumn,
+        LucideCircle,
+        LucideCircleCheck,
+        LucideClipboardCheck,
+        LucideClipboardList,
+        LucideCopy,
+        LucideExternalLink,
+        LucideEye,
+        LucideFileText,
+        LucideInfo,
+        LucideLayoutDashboard,
+        LucideLightbulb,
+        LucideLogOut,
+        LucideMenu,
+        LucidePackage,
+        LucidePencil,
+        LucidePlus,
+        LucideRefreshCw,
+        LucideShieldCheck,
+        LucideSprout,
+        LucideStore,
+        LucideTrash,
+        LucideTriangleExclamationPoint,
+        LucideX,
+    ],
     templateUrl: './panel-page.html',
     styleUrl: './panel-page.css',
 })
 export class PanelPageComponent implements OnInit {
     private readonly fb = inject(FormBuilder);
+    private readonly route = inject(ActivatedRoute);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly politicasService = inject(PoliticasService);
     private readonly emprendimientosService = inject(EmprendimientosService);
     private readonly categoriasApiService = inject(CategoriasApiService);
     private readonly publicacionesService = inject(PublicacionesService);
     private readonly estadisticasService = inject(EstadisticasService);
+    private readonly moderacionService = inject(ModeracionService);
     readonly authService = inject(AuthService);
+
+    @ViewChild(BandejaModeracionPageComponent)
+    private bandejaModeracion?: BandejaModeracionPageComponent;
 
     readonly cerrandoSesion = signal(false);
     readonly usuario = this.authService.usuario;
+    readonly resumenModeracion = signal<ModeracionResumen | null>(null);
+
+    // Navegación del Dashboard (Sidebar y pestañas)
+    readonly pestanaActiva = signal<PestanaPanel>('resumen');
+    readonly sidebarAbierto = signal(false);
+
+    readonly inicialesUsuario = computed(() => {
+        const nombre = this.usuario()?.nombre?.trim() ?? '';
+        if (!nombre) return 'II';
+        const partes = nombre.split(/\s+/).filter(Boolean);
+        if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+        return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
+    });
+
+    readonly progresoPerfil = computed(() => {
+        const cuenta = !!this.usuario();
+        const emp = this.emprendimiento();
+        const tieneEmprendimiento = !!emp;
+        const detallesCompletos = Boolean(emp?.descripcion?.trim() && emp?.imagen_url);
+        const tienePublicacion = this.publicaciones().length > 0;
+
+        let porcentaje = 0;
+        if (cuenta) porcentaje += 25;
+        if (tieneEmprendimiento) porcentaje += 25;
+        if (detallesCompletos) porcentaje += 25;
+        if (tienePublicacion) porcentaje += 25;
+
+        return {
+            porcentaje,
+            hitos: {
+                cuenta,
+                emprendimiento: tieneEmprendimiento,
+                detallesCompletos,
+                publicacion: tienePublicacion,
+            },
+        };
+    });
 
     // Estados para aceptación de políticas de publicación (HU-14)
     // El administrador no está sujeto a políticas de publicación
@@ -133,6 +247,24 @@ export class PanelPageComponent implements OnInit {
     readonly errorPublicacion = signal<string | null>(null);
     readonly mensajeExitoPublicacion = signal<string | null>(null);
     readonly categoriasPublicaciones = signal<Categoria[]>([]);
+
+    // Imagen del emprendimiento (selección, vista previa y valor actual en edición)
+    readonly imagenEmprendimientoArchivo = signal<File | null>(null);
+    private readonly imagenEmprendimientoBlob = signal<string | null>(null);
+    readonly imagenEmprendimientoActual = signal<string | null>(null);
+    readonly errorImagenEmprendimiento = signal<string | null>(null);
+    readonly previewImagenEmprendimiento = computed(
+        () => this.imagenEmprendimientoBlob() ?? this.imagenEmprendimientoActual()
+    );
+
+    // Imagen de la publicación (producto/servicio)
+    readonly imagenPublicacionArchivo = signal<File | null>(null);
+    private readonly imagenPublicacionBlob = signal<string | null>(null);
+    readonly imagenPublicacionActual = signal<string | null>(null);
+    readonly errorImagenPublicacion = signal<string | null>(null);
+    readonly previewImagenPublicacion = computed(
+        () => this.imagenPublicacionBlob() ?? this.imagenPublicacionActual()
+    );
 
     // Estados para HU-18: Tablero de estadísticas del emprendedor
     readonly cargandoEstadisticas = signal(false);
@@ -214,10 +346,29 @@ export class PanelPageComponent implements OnInit {
         ],
     }, { validators: [alMenosUnContactoValidator] });
 
+    constructor() {
+        this.destroyRef.onDestroy(() => {
+            this.revocarUrl(this.imagenEmprendimientoBlob());
+            this.revocarUrl(this.imagenPublicacionBlob());
+        });
+    }
+
     ngOnInit(): void {
+        this.route.queryParamMap
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((params) => {
+                if (
+                    params.get('seccion') === 'moderacion' &&
+                    this.usuario()?.rol === 'administrador'
+                ) {
+                    this.pestanaActiva.set('moderacion');
+                }
+            });
+
         if (this.usuario()?.rol === 'administrador') {
             this.politicaAceptada.set(true);
             this.cargandoPolitica.set(false);
+            this.cargarResumenModeracion();
         } else {
             this.verificarEstadoPolitica();
         }
@@ -227,6 +378,10 @@ export class PanelPageComponent implements OnInit {
                 if (res?.data?.rol === 'administrador') {
                     this.politicaAceptada.set(true);
                     this.cargandoPolitica.set(false);
+                    this.cargarResumenModeracion();
+                    if (this.route.snapshot.queryParamMap.get('seccion') === 'moderacion') {
+                        this.pestanaActiva.set('moderacion');
+                    }
                 } else if (!this.politicaAceptada()) {
                     this.verificarEstadoPolitica();
                 } else {
@@ -311,8 +466,75 @@ export class PanelPageComponent implements OnInit {
         });
     }
 
-    iniciarEdicion(): void {
-        const emp = this.emprendimiento();
+    // ─── Imágenes: selección, validación y vista previa ───────────────────────
+
+    private revocarUrl(url: string | null): void {
+        if (url) {
+            URL.revokeObjectURL(url);
+        }
+    }
+
+    onImagenEmprendimientoChange(event: Event): void {
+        const input = event.target as HTMLInputElement;
+        const archivo = input.files?.[0] ?? null;
+
+        this.revocarUrl(this.imagenEmprendimientoBlob());
+        this.imagenEmprendimientoBlob.set(null);
+        this.imagenEmprendimientoArchivo.set(null);
+        this.errorImagenEmprendimiento.set(null);
+
+        if (!archivo) return;
+
+        const error = validarImagen(archivo);
+        if (error) {
+            input.value = '';
+            this.errorImagenEmprendimiento.set(error);
+            return;
+        }
+
+        this.imagenEmprendimientoArchivo.set(archivo);
+        this.imagenEmprendimientoBlob.set(URL.createObjectURL(archivo));
+    }
+
+    limpiarImagenEmprendimiento(input?: HTMLInputElement): void {
+        if (input) input.value = '';
+        this.revocarUrl(this.imagenEmprendimientoBlob());
+        this.imagenEmprendimientoBlob.set(null);
+        this.imagenEmprendimientoArchivo.set(null);
+        this.errorImagenEmprendimiento.set(null);
+    }
+
+    onImagenPublicacionChange(event: Event): void {
+        const input = event.target as HTMLInputElement;
+        const archivo = input.files?.[0] ?? null;
+
+        this.revocarUrl(this.imagenPublicacionBlob());
+        this.imagenPublicacionBlob.set(null);
+        this.imagenPublicacionArchivo.set(null);
+        this.errorImagenPublicacion.set(null);
+
+        if (!archivo) return;
+
+        const error = validarImagen(archivo);
+        if (error) {
+            input.value = '';
+            this.errorImagenPublicacion.set(error);
+            return;
+        }
+
+        this.imagenPublicacionArchivo.set(archivo);
+        this.imagenPublicacionBlob.set(URL.createObjectURL(archivo));
+    }
+
+    limpiarImagenPublicacion(input?: HTMLInputElement): void {
+        if (input) input.value = '';
+        this.revocarUrl(this.imagenPublicacionBlob());
+        this.imagenPublicacionBlob.set(null);
+        this.imagenPublicacionArchivo.set(null);
+        this.errorImagenPublicacion.set(null);
+    }
+
+    iniciarEdicion(): void {        const emp = this.emprendimiento();
         if (!emp) return;
 
         this.cargarCategorias();
@@ -331,6 +553,8 @@ export class PanelPageComponent implements OnInit {
         this.formEmprendimiento.markAsUntouched();
         this.errorEmprendimiento.set(null);
         this.mensajeExitoEmprendimiento.set(null);
+        this.limpiarImagenEmprendimiento();
+        this.imagenEmprendimientoActual.set(emp.imagen_url ?? null);
         this.modoEdicion.set(true);
     }
 
@@ -338,12 +562,16 @@ export class PanelPageComponent implements OnInit {
         this.modoEdicion.set(false);
         this.formEmprendimiento.reset();
         this.errorEmprendimiento.set(null);
+        this.limpiarImagenEmprendimiento();
+        this.imagenEmprendimientoActual.set(null);
     }
 
     cancelarFormEmprendimiento(): void {
         this.mostrarFormEmprendimiento.set(false);
         this.formEmprendimiento.reset();
         this.errorEmprendimiento.set(null);
+        this.limpiarImagenEmprendimiento();
+        this.imagenEmprendimientoActual.set(null);
     }
 
     guardarEmprendimiento(): void {
@@ -372,12 +600,14 @@ export class PanelPageComponent implements OnInit {
         };
 
         if (this.modoEdicion()) {
-            this.emprendimientosService.actualizar(payload).subscribe({
+            this.emprendimientosService.actualizar(payload, this.imagenEmprendimientoArchivo()).subscribe({
                 next: (res) => {
                     this.guardandoEmprendimiento.set(false);
                     this.mensajeExitoEmprendimiento.set(res.message);
                     this.modoEdicion.set(false);
                     this.formEmprendimiento.reset();
+                    this.limpiarImagenEmprendimiento();
+                    this.imagenEmprendimientoActual.set(null);
                     // Recarga la vista para mostrar los datos actualizados y el estado 'pendiente_revision'
                     this.cargarEmprendimiento();
                 },
@@ -389,12 +619,13 @@ export class PanelPageComponent implements OnInit {
                 },
             });
         } else {
-            this.emprendimientosService.registrar(payload).subscribe({
+            this.emprendimientosService.registrar(payload, this.imagenEmprendimientoArchivo()).subscribe({
                 next: (res) => {
                     this.guardandoEmprendimiento.set(false);
                     this.mensajeExitoEmprendimiento.set(res.message);
                     this.mostrarFormEmprendimiento.set(false);
                     this.formEmprendimiento.reset();
+                    this.limpiarImagenEmprendimiento();
                     // Recarga la vista para mostrar la tarjeta del negocio creado
                     this.cargarEmprendimiento();
                 },
@@ -475,6 +706,8 @@ export class PanelPageComponent implements OnInit {
         });
         this.formPublicacion.markAsPristine();
         this.formPublicacion.markAsUntouched();
+        this.limpiarImagenPublicacion();
+        this.imagenPublicacionActual.set(null);
         this.cargarCategoriasPublicaciones();
         this.mostrarFormPublicacion.set(true);
     }
@@ -486,6 +719,8 @@ export class PanelPageComponent implements OnInit {
         this.mostrarFormPublicacion.set(true);
         this.errorPublicacion.set(null);
         this.mensajeExitoPublicacion.set(null);
+        this.limpiarImagenPublicacion();
+        this.imagenPublicacionActual.set(pub.imagen_url ?? null);
 
         const precioFormateado = pub.precio !== null && pub.precio !== undefined
             ? Number(pub.precio).toLocaleString('es-CO')
@@ -514,6 +749,8 @@ export class PanelPageComponent implements OnInit {
             id_categoria_publicacion: null,
         });
         this.errorPublicacion.set(null);
+        this.limpiarImagenPublicacion();
+        this.imagenPublicacionActual.set(null);
     }
 
     guardarPublicacion(): void {
@@ -549,7 +786,7 @@ export class PanelPageComponent implements OnInit {
                 return;
             }
 
-            this.publicacionesService.actualizar(idPub, payload).subscribe({
+            this.publicacionesService.actualizar(idPub, payload, this.imagenPublicacionArchivo()).subscribe({
                 next: () => {
                     this.guardandoPublicacion.set(false);
                     this.mensajeExitoPublicacion.set('Publicación actualizada y enviada a revisión.');
@@ -564,7 +801,7 @@ export class PanelPageComponent implements OnInit {
                 },
             });
         } else {
-            this.publicacionesService.crear(payload).subscribe({
+            this.publicacionesService.crear(payload, this.imagenPublicacionArchivo()).subscribe({
                 next: () => {
                     this.guardandoPublicacion.set(false);
                     this.mensajeExitoPublicacion.set('La publicación ha sido enviada a revisión.');
@@ -675,6 +912,51 @@ export class PanelPageComponent implements OnInit {
                 );
             },
         });
+    }
+
+    // ─── Navegación visual del Dashboard ───────────────────────────────────────
+
+    cambiarPestana(pestana: PestanaPanel): void {
+        const yaActiva = this.pestanaActiva() === pestana;
+        this.pestanaActiva.set(pestana);
+        this.sidebarAbierto.set(false);
+        if (pestana === 'moderacion' && yaActiva) {
+            this.bandejaModeracion?.recargarTodo();
+        }
+    }
+
+    cargarResumenModeracion(): void {
+        if (this.usuario()?.rol !== 'administrador') return;
+        this.moderacionService.obtenerResumen().subscribe({
+            next: (res) => this.resumenModeracion.set(res.data),
+            error: () => {},
+        });
+    }
+
+    actualizarResumenModeracion(resumen: ModeracionResumen): void {
+        this.resumenModeracion.set(resumen);
+    }
+
+    toggleSidebar(): void {
+        this.sidebarAbierto.update((abierto) => !abierto);
+    }
+
+    cerrarSidebar(): void {
+        this.sidebarAbierto.set(false);
+    }
+
+    irAEditarEmprendimiento(): void {
+        this.cambiarPestana('emprendimiento');
+        if (this.emprendimiento() && !this.modoEdicion()) {
+            this.iniciarEdicion();
+        }
+    }
+
+    irANuevaPublicacion(): void {
+        this.cambiarPestana('catalogo');
+        if (this.emprendimiento()) {
+            this.abrirFormPublicacion();
+        }
     }
 
     // ─── Autenticación y MFA ───────────────────────────────────────────────────

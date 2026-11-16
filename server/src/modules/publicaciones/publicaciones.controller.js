@@ -1,6 +1,7 @@
 'use strict';
 
 const publicacionesService = require('./publicaciones.service');
+const { obtenerImagenUrl, eliminarArchivoPorUrl } = require('../../middlewares/upload-imagen');
 
 /**
  * POST /api/v1/publicaciones
@@ -10,13 +11,15 @@ const publicacionesService = require('./publicaciones.service');
  * - 403 Forbidden → el usuario no tiene emprendimiento registrado
  */
 async function crear(req, res, next) {
+    const imagenUrl = obtenerImagenUrl(req);
     try {
-        const resultado = await publicacionesService.crearPublicacion(req.user.id, req.body);
+        const resultado = await publicacionesService.crearPublicacion(req.user.id, req.body, imagenUrl);
         res.status(201).json({
             message: 'La publicación ha sido enviada a revisión.',
             data: resultado,
         });
     } catch (error) {
+        eliminarArchivoPorUrl(imagenUrl);
         if (error.status === 400 || error.status === 403) {
             return res.status(error.status).json({ message: error.message });
         }
@@ -47,18 +50,21 @@ async function listarMisPublicaciones(req, res, next) {
  * - 404 Not Found  → publicación inexistente
  */
 async function actualizar(req, res, next) {
+    const imagenUrl = obtenerImagenUrl(req);
     try {
         const idPublicacion = parseInt(req.params.id, 10);
         if (Number.isNaN(idPublicacion) || idPublicacion <= 0) {
+            eliminarArchivoPorUrl(imagenUrl);
             return res.status(400).json({ message: 'El identificador de la publicación no es válido.' });
         }
 
-        const resultado = await publicacionesService.actualizarPublicacion(req.user.id, idPublicacion, req.body);
+        const resultado = await publicacionesService.actualizarPublicacion(req.user.id, idPublicacion, req.body, imagenUrl);
         res.status(200).json({
             message: 'Publicación actualizada y enviada a revisión.',
             data: resultado,
         });
     } catch (error) {
+        eliminarArchivoPorUrl(imagenUrl);
         if (error.status === 400 || error.status === 403 || error.status === 404) {
             return res.status(error.status).json({ message: error.message });
         }
@@ -91,9 +97,23 @@ async function retirar(req, res, next) {
     }
 }
 
+/**
+ * GET /api/v1/publicaciones
+ * Listado público global de productos y servicios publicados con filtros opcionales.
+ */
+async function listarPublicas(req, res, next) {
+    try {
+        const resultado = await publicacionesService.listarPublicacionesPublicas(req.query);
+        res.status(200).json({ data: resultado });
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     crear,
     listarMisPublicaciones,
+    listarPublicas,
     actualizar,
     retirar,
 };

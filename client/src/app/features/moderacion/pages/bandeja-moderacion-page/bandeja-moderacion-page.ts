@@ -1,10 +1,23 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import {
+    LucideBan,
+    LucideCheck,
+    LucideClock,
+    LucideEyeOff,
+    LucideFlag,
+    LucidePackage,
+    LucideRefreshCw,
+    LucideRotateCcw,
+    LucideStore,
+    LucideTrash,
+} from '@lucide/angular';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
 import {
     AccionModeracionTipo,
     EmprendimientoModeracion,
@@ -24,7 +37,22 @@ export type PestanaModeracion =
 @Component({
     selector: 'app-bandeja-moderacion-page',
     standalone: true,
-    imports: [CommonModule, FormsModule, RouterLink],
+    imports: [
+        CommonModule,
+        FormsModule,
+        RouterLink,
+        ImagenNegocioComponent,
+        LucideBan,
+        LucideCheck,
+        LucideClock,
+        LucideEyeOff,
+        LucideFlag,
+        LucidePackage,
+        LucideRefreshCw,
+        LucideRotateCcw,
+        LucideStore,
+        LucideTrash,
+    ],
     templateUrl: './bandeja-moderacion-page.html',
     styleUrl: './bandeja-moderacion-page.css',
 })
@@ -32,6 +60,8 @@ export class BandejaModeracionPageComponent implements OnInit {
     private readonly moderacionService = inject(ModeracionService);
     readonly authService = inject(AuthService);
 
+    readonly embebido = input(false);
+    readonly resumenActualizado = output<ModeracionResumen>();
     readonly pestanaActiva = signal<PestanaModeracion>('reportes');
 
     readonly resumen = signal<ModeracionResumen>({
@@ -54,7 +84,22 @@ export class BandejaModeracionPageComponent implements OnInit {
     readonly historial = signal<HistorialModeracion[]>([]);
 
     // Estados de carga y mensajes
-    readonly cargando = signal(false);
+    readonly cargandoReportes = signal(false);
+    readonly cargandoEmprendimientos = signal(false);
+    readonly cargandoPublicaciones = signal(false);
+    readonly cargandoHistorial = signal(false);
+    readonly cargando = computed(() => {
+        switch (this.pestanaActiva()) {
+            case 'reportes':
+                return this.cargandoReportes();
+            case 'emprendimientos':
+                return this.cargandoEmprendimientos();
+            case 'publicaciones':
+                return this.cargandoPublicaciones();
+            case 'historial':
+                return this.cargandoHistorial();
+        }
+    });
     readonly procesandoAccion = signal(false);
     readonly mensajeExito = signal<string | null>(null);
     readonly mensajeError = signal<string | null>(null);
@@ -101,7 +146,10 @@ export class BandejaModeracionPageComponent implements OnInit {
 
     cargarResumen(): void {
         this.moderacionService.obtenerResumen().subscribe({
-            next: (res) => this.resumen.set(res.data),
+            next: (res) => {
+                this.resumen.set(res.data);
+                this.resumenActualizado.emit(res.data);
+            },
             error: () => {
                 // El error principal se muestra en la lista activa
             },
@@ -109,16 +157,16 @@ export class BandejaModeracionPageComponent implements OnInit {
     }
 
     cargarReportes(): void {
-        this.cargando.set(true);
+        this.cargandoReportes.set(true);
         const estado = this.filtroReportes();
 
         this.moderacionService.listarReportes(estado || undefined).subscribe({
             next: (res) => {
-                this.reportes.set(res.data);
-                this.cargando.set(false);
+                this.reportes.set(res.data ?? []);
+                this.cargandoReportes.set(false);
             },
             error: (err: HttpErrorResponse) => {
-                this.cargando.set(false);
+                this.cargandoReportes.set(false);
                 this.mostrarError(
                     err,
                     'No fue posible cargar la bandeja de reportes.'
@@ -128,16 +176,16 @@ export class BandejaModeracionPageComponent implements OnInit {
     }
 
     cargarEmprendimientos(): void {
-        this.cargando.set(true);
+        this.cargandoEmprendimientos.set(true);
         const estado = this.filtroEmprendimientos();
 
         this.moderacionService.listarEmprendimientos(estado || undefined).subscribe({
             next: (res) => {
-                this.emprendimientos.set(res.data);
-                this.cargando.set(false);
+                this.emprendimientos.set(res.data ?? []);
+                this.cargandoEmprendimientos.set(false);
             },
             error: (err: HttpErrorResponse) => {
-                this.cargando.set(false);
+                this.cargandoEmprendimientos.set(false);
                 this.mostrarError(
                     err,
                     'No fue posible cargar la lista de emprendimientos.'
@@ -147,16 +195,16 @@ export class BandejaModeracionPageComponent implements OnInit {
     }
 
     cargarPublicaciones(): void {
-        this.cargando.set(true);
+        this.cargandoPublicaciones.set(true);
         const estado = this.filtroPublicaciones();
 
         this.moderacionService.listarPublicaciones(estado || undefined).subscribe({
             next: (res) => {
-                this.publicaciones.set(res.data);
-                this.cargando.set(false);
+                this.publicaciones.set(res.data ?? []);
+                this.cargandoPublicaciones.set(false);
             },
             error: (err: HttpErrorResponse) => {
-                this.cargando.set(false);
+                this.cargandoPublicaciones.set(false);
                 this.mostrarError(
                     err,
                     'No fue posible cargar la lista de publicaciones.'
@@ -166,15 +214,15 @@ export class BandejaModeracionPageComponent implements OnInit {
     }
 
     cargarHistorial(): void {
-        this.cargando.set(true);
+        this.cargandoHistorial.set(true);
 
         this.moderacionService.listarHistorial().subscribe({
             next: (res) => {
-                this.historial.set(res.data);
-                this.cargando.set(false);
+                this.historial.set(res.data ?? []);
+                this.cargandoHistorial.set(false);
             },
             error: (err: HttpErrorResponse) => {
-                this.cargando.set(false);
+                this.cargandoHistorial.set(false);
                 this.mostrarError(
                     err,
                     'No fue posible cargar el historial de auditoría.'
@@ -219,11 +267,7 @@ export class BandejaModeracionPageComponent implements OnInit {
         this.moderacionService
             .cambiarEstadoReporte(reporte.id_reporte, {
                 estado: nuevoEstado,
-                notas_resolucion:
-                    notas ||
-                    (nuevoEstado === 'descartado'
-                        ? 'Reporte descartado tras revisión administrativa.'
-                        : 'Reporte en revisión por administración.'),
+                notas_resolucion: notas || this.notaResolucionPorDefecto(nuevoEstado),
             })
             .subscribe({
                 next: (res) => {
@@ -243,6 +287,19 @@ export class BandejaModeracionPageComponent implements OnInit {
             });
     }
 
+    private notaResolucionPorDefecto(
+        estado: 'en_revision' | 'resuelto' | 'descartado'
+    ): string {
+        switch (estado) {
+            case 'resuelto':
+                return 'Reporte marcado como resuelto tras revisión administrativa.';
+            case 'descartado':
+                return 'Reporte descartado tras revisión administrativa.';
+            case 'en_revision':
+                return 'Reporte en revisión por administración.';
+        }
+    }
+
     ejecutarAccionDesdeReporte(
         reporte: ReporteModeracion,
         accion: AccionModeracionTipo
@@ -253,7 +310,9 @@ export class BandejaModeracionPageComponent implements OnInit {
         const clave = `rep_${reporte.id_reporte}`;
         const detalle =
             this.obtenerDetalle(clave).trim() ||
-            `Acción '${accion}' aplicada a partir del reporte #${reporte.id_reporte}.`;
+            (accion === 'restablecer'
+                ? `Contenido restablecido al catálogo tras revisión del reporte #${reporte.id_reporte}.`
+                : `Acción '${accion}' aplicada a partir del reporte #${reporte.id_reporte}.`);
 
         this.moderacionService
             .registrarAccion({

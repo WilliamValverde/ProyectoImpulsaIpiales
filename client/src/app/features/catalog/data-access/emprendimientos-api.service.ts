@@ -5,7 +5,11 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { EmprendimientoPublico } from '../models/emprendimiento-publico.model';
 import { EmprendimientoDetalle } from '../models/emprendimiento-detalle.model';
-import { PublicacionCatalogo } from '../models/publicacion-catalogo.model';
+import {
+  FiltrosPublicacionesPublicas,
+  PublicacionCatalogo,
+  PublicacionPublica,
+} from '../models/publicacion-catalogo.model';
 
 @Injectable({
   providedIn: 'root',
@@ -36,6 +40,50 @@ export class EmprendimientosApiService {
     return this.getEmprendimientos(q, categoria);
   }
 
+  getPublicacionesPublicas(filtros: FiltrosPublicacionesPublicas = {}): Observable<PublicacionPublica[]> {
+    let params = new HttpParams();
+
+    if (filtros.q && filtros.q.trim().length > 0) {
+      params = params.set('q', filtros.q.trim());
+    }
+
+    if (filtros.categoria !== undefined && filtros.categoria !== null && filtros.categoria !== '') {
+      const idCat = Number(filtros.categoria);
+      if (Number.isInteger(idCat) && idCat > 0) {
+        params = params.set('categoria', String(idCat));
+      }
+    }
+
+    if (filtros.tipo === 'producto' || filtros.tipo === 'servicio') {
+      params = params.set('tipo', filtros.tipo);
+    }
+
+    if (filtros.precioMin !== undefined && filtros.precioMin !== null && filtros.precioMin !== '') {
+      const min = Number(filtros.precioMin);
+      if (!Number.isNaN(min) && min >= 0) {
+        params = params.set('precioMin', String(min));
+      }
+    }
+
+    if (filtros.precioMax !== undefined && filtros.precioMax !== null && filtros.precioMax !== '') {
+      const max = Number(filtros.precioMax);
+      if (!Number.isNaN(max) && max >= 0) {
+        params = params.set('precioMax', String(max));
+      }
+    }
+
+    if (filtros.orden) {
+      params = params.set('orden', filtros.orden);
+    }
+
+    return this.http
+      .get<{ data: PublicacionPublica[] }>(
+        `${environment.apiUrl}/publicaciones`,
+        { params }
+      )
+      .pipe(map((respuesta) => respuesta.data));
+  }
+
   getEmprendimientoById(id: number): Observable<EmprendimientoDetalle> {
     return this.http
       .get<{ data: EmprendimientoDetalle }>(
@@ -52,4 +100,3 @@ export class EmprendimientosApiService {
       .pipe(map((respuesta) => respuesta.data));
   }
 }
-

@@ -8,6 +8,7 @@ import {
     Emprendimiento,
     RegistrarEmprendimientoDto,
 } from '../models/emprendimiento.model';
+import { construirFormData } from '../../../shared/utils/form-data';
 
 @Injectable({
     providedIn: 'root',
@@ -28,10 +29,13 @@ export class EmprendimientosService {
      * Registra un nuevo emprendimiento para el usuario autenticado (HU-03).
      * Responde 201 Created al crear correctamente.
      */
-    registrar(dto: RegistrarEmprendimientoDto): Observable<{ message: string; data: { id: number; estado: string } }> {
-        return this.http.post<{ message: string; data: { id: number; estado: string } }>(
+    registrar(
+        dto: RegistrarEmprendimientoDto,
+        imagen?: File | null
+    ): Observable<{ message: string; data: { id: number; estado: string; imagen_url?: string | null } }> {
+        return this.http.post<{ message: string; data: { id: number; estado: string; imagen_url?: string | null } }>(
             this.baseUrl,
-            dto
+            construirFormData(dto, imagen)
         );
     }
 
@@ -39,10 +43,13 @@ export class EmprendimientosService {
      * Actualiza el perfil de emprendimiento del usuario autenticado (HU-04).
      * Responde 200 OK y devuelve el nuevo estado ('pendiente_revision').
      */
-    actualizar(dto: ActualizarEmprendimientoDto): Observable<{ message: string; data?: { estado: string } }> {
-        return this.http.put<{ message: string; data?: { estado: string } }>(
+    actualizar(
+        dto: ActualizarEmprendimientoDto,
+        imagen?: File | null
+    ): Observable<{ message: string; data?: { estado: string; imagen_url?: string | null } }> {
+        return this.http.put<{ message: string; data?: { estado: string; imagen_url?: string | null } }>(
             `${this.baseUrl}/mi-perfil`,
-            dto
+            construirFormData(dto, imagen)
         );
     }
 }

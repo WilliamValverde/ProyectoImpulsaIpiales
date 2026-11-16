@@ -18,6 +18,7 @@ export interface EmprendimientoModeracion {
     telefono: string | null;
     correo_contacto: string | null;
     direccion: string | null;
+    imagen_url: string | null;
     estado: 'borrador' | 'pendiente_revision' | 'publicado' | 'rechazado' | 'oculto';
     fecha_publicacion: string | null;
     fecha_creacion: string;
@@ -40,6 +41,7 @@ export interface PublicacionModeracion {
     nombre: string;
     descripcion: string | null;
     precio: number | null;
+    imagen_url: string | null;
     emprendimiento_nombre: string;
     categoria: string;
     estado: 'borrador' | 'pendiente_revision' | 'publicado' | 'rechazado' | 'oculto' | 'retirado';

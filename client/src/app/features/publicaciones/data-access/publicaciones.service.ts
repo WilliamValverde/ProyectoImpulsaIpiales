@@ -8,6 +8,7 @@ import {
     CrearPublicacionDto,
     Publicacion,
 } from '../models/publicacion.model';
+import { construirFormData } from '../../../shared/utils/form-data';
 
 @Injectable({
     providedIn: 'root',
@@ -20,8 +21,8 @@ export class PublicacionesService {
      * Registra un nuevo producto o servicio para el emprendimiento del usuario (HU-05).
      * El backend responde 201 Created al crear correctamente.
      */
-    crear(dto: CrearPublicacionDto): Observable<{ message: string; data: Publicacion }> {
-        return this.http.post<{ message: string; data: Publicacion }>(this.baseUrl, dto);
+    crear(dto: CrearPublicacionDto, imagen?: File | null): Observable<{ message: string; data: Publicacion }> {
+        return this.http.post<{ message: string; data: Publicacion }>(this.baseUrl, construirFormData(dto, imagen));
     }
 
     /**
@@ -35,8 +36,8 @@ export class PublicacionesService {
      * Actualiza un producto o servicio propio; fuerza re-moderación (HU-06).
      * El backend responde 200 OK con los datos actualizados.
      */
-    actualizar(id: number, dto: ActualizarPublicacionDto): Observable<{ message: string; data: Publicacion }> {
-        return this.http.put<{ message: string; data: Publicacion }>(`${this.baseUrl}/${id}`, dto);
+    actualizar(id: number, dto: ActualizarPublicacionDto, imagen?: File | null): Observable<{ message: string; data: Publicacion }> {
+        return this.http.put<{ message: string; data: Publicacion }>(`${this.baseUrl}/${id}`, construirFormData(dto, imagen));
     }
 
     /**

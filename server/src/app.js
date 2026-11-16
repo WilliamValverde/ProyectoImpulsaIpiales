@@ -1,3 +1,5 @@
+const path = require('node:path');
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -34,6 +36,21 @@ app.use(
 
 // Permite recibir solicitudes cuyo cuerpo contiene JSON.
 app.use(express.json({ limit: '1mb' }));
+
+// Archivos públicos subidos (imágenes de emprendimientos y publicaciones).
+// Helmet restringe por defecto los recursos a mismo origen; el frontend corre en otro
+// origen, por lo que se habilita su carga cruzada solo para esta carpeta estática.
+app.use(
+    '/uploads',
+    (req, res, next) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        next();
+    },
+    express.static(path.join(__dirname, '../uploads'), {
+        index: false,
+        dotfiles: 'ignore',
+    })
+);
 
 // Endpoint básico para comprobar que la API responde.
 app.get('/api/v1/health', (req, res) => {

@@ -2,13 +2,38 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
+import {
+    LucideArrowLeft,
+    LucideArrowRight,
+    LucideCircleCheck,
+    LucideCircleExclamationPoint,
+    LucideEye,
+    LucideEyeOff,
+    LucideLock,
+    LucideMail,
+    LucideShieldCheck,
+    LucideSprout,
+} from '@lucide/angular';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 
 @Component({
     selector: 'app-login-page',
     standalone: true,
-    imports: [ReactiveFormsModule, RouterLink],
+    imports: [
+        ReactiveFormsModule,
+        RouterLink,
+        LucideArrowLeft,
+        LucideArrowRight,
+        LucideCircleCheck,
+        LucideCircleExclamationPoint,
+        LucideEye,
+        LucideEyeOff,
+        LucideLock,
+        LucideMail,
+        LucideShieldCheck,
+        LucideSprout,
+    ],
     templateUrl: './login-page.html',
     styleUrl: './login-page.css',
 })
@@ -20,6 +45,7 @@ export class LoginPageComponent {
     readonly cargando = signal(false);
     readonly errorServidor = signal<string | null>(null);
     readonly infoMfa = signal<string | null>(null);
+    readonly mostrarPassword = signal(false);
 
     // Estado para el flujo de segundo factor (HU-13 / CP-10)
     readonly pasoMfa = signal(false);
@@ -34,6 +60,10 @@ export class LoginPageComponent {
     readonly formMfa = this.fb.nonNullable.group({
         codigo: ['', [Validators.required]],
     });
+
+    toggleMostrarPassword(): void {
+        this.mostrarPassword.update((visible) => !visible);
+    }
 
     invalido(campo: 'correo' | 'password'): boolean {
         const control = this.form.controls[campo];
@@ -74,6 +104,7 @@ export class LoginPageComponent {
                         respuesta.data.usuario?.nombre || respuesta.data.usuario?.correo || ''
                     );
                     this.pasoMfa.set(true);
+                    this.mostrarPassword.set(false);
                     this.form.reset();
                     this.form.markAsPristine();
                     this.form.markAsUntouched();
@@ -94,6 +125,7 @@ export class LoginPageComponent {
                 this.cargando.set(false);
 
                 // Regla de seguridad/UX obligatoria: vaciar campos ante fallo
+                this.mostrarPassword.set(false);
                 this.form.reset();
                 this.form.markAsPristine();
                 this.form.markAsUntouched();

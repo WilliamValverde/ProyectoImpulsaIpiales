@@ -1,4 +1,5 @@
-<main class="mod-container">
+<div class="mod-container" [class.mod-embebido]="embebido()">
+    @if (!embebido()) {
     <header class="mod-header">
         <div>
             <h1>Bandeja de Moderación Administrativa</h1>
@@ -9,10 +10,25 @@
         <div class="mod-header-acciones">
             <a routerLink="/panel" class="btn-volver">Ir a Mi Panel</a>
             <button type="button" class="btn-recargar" (click)="recargarTodo()" [disabled]="cargando() || procesandoAccion()">
-                Actualizar datos
+                <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+                <span>Actualizar datos</span>
             </button>
         </div>
     </header>
+    } @else {
+    <div class="mod-header-embebido">
+        <div>
+            <h2>Bandeja de Moderación</h2>
+            <p class="mod-subtitulo">
+                Supervisión de reportes, aprobación de perfiles comerciales, moderación de publicaciones y auditoría.
+            </p>
+        </div>
+        <button type="button" class="btn-recargar" (click)="recargarTodo()" [disabled]="cargando() || procesandoAccion()">
+            <svg lucideRefreshCw [size]="16" aria-hidden="true"></svg>
+            <span>Actualizar datos</span>
+        </button>
+    </div>
+    }
 
     <!-- Resumen rápido -->
     <section class="resumen-grid" aria-label="Resumen de pendientes">
@@ -52,7 +68,8 @@
             [class.activo]="pestanaActiva() === 'reportes'"
             (click)="cambiarPestana('reportes')"
         >
-            Reportes ({{ resumen().reportesActivos }})
+            <svg lucideFlag [size]="16" aria-hidden="true"></svg>
+            <span>Reportes ({{ resumen().reportesPendientes }})</span>
         </button>
         <button
             type="button"
@@ -60,7 +77,8 @@
             [class.activo]="pestanaActiva() === 'emprendimientos'"
             (click)="cambiarPestana('emprendimientos')"
         >
-            Emprendimientos ({{ resumen().emprendimientosPendientes }})
+            <svg lucideStore [size]="16" aria-hidden="true"></svg>
+            <span>Emprendimientos ({{ resumen().emprendimientosPendientes }})</span>
         </button>
         <button
             type="button"
@@ -68,7 +86,8 @@
             [class.activo]="pestanaActiva() === 'publicaciones'"
             (click)="cambiarPestana('publicaciones')"
         >
-            Publicaciones ({{ resumen().publicacionesPendientes }})
+            <svg lucidePackage [size]="16" aria-hidden="true"></svg>
+            <span>Publicaciones ({{ resumen().publicacionesPendientes }})</span>
         </button>
         <button
             type="button"
@@ -76,7 +95,8 @@
             [class.activo]="pestanaActiva() === 'historial'"
             (click)="cambiarPestana('historial')"
         >
-            Historial de auditoría
+            <svg lucideClock [size]="16" aria-hidden="true"></svg>
+            <span>Historial de auditoría</span>
         </button>
     </nav>
 
@@ -84,7 +104,7 @@
     @if (pestanaActiva() === 'reportes') {
         <section class="panel-seccion">
             <div class="barra-filtros">
-                <h2>Bandeja de Reportes</h2>
+                <h3>Bandeja de Reportes</h3>
                 <div class="filtro-control">
                     <label for="filtroReportesSelect">Filtrar por estado:</label>
                     <select
@@ -112,7 +132,7 @@
                             <div class="item-encabezado">
                                 <div>
                                     <span class="badge-id">Reporte #{{ rep.id_reporte }}</span>
-                                    <h3>{{ formatearMotivo(rep.motivo) }}</h3>
+                                    <h4>{{ formatearMotivo(rep.motivo) }}</h4>
                                 </div>
                                 <span class="badge-estado" [attr.data-estado]="rep.estado">
                                     {{ formatearEstado(rep.estado) }}
@@ -126,16 +146,16 @@
                             <div class="item-metadatos">
                                 <div>
                                     <strong>Elemento reportado:</strong>
-                                    {{ rep.objetivo.tipo === 'emprendimiento' ? 'Emprendimiento' : 'Publicación (' + rep.objetivo.subtipo + ')' }}
-                                    — <em>{{ rep.objetivo.nombre }}</em>
+                                    {{ rep.tipo_objetivo === 'emprendimiento' ? 'Emprendimiento' : 'Publicación (' + (rep.objetivo?.subtipo || 'oferta') + ')' }}
+                                    — <em>{{ rep.objetivo?.nombre || ('ID #' + rep.id_objetivo) }}</em>
                                 </div>
                                 <div>
-                                    <strong>Negocio asociado:</strong> {{ rep.objetivo.emprendimiento }}
+                                    <strong>Negocio asociado:</strong> {{ rep.objetivo?.emprendimiento || 'No especificado' }}
                                 </div>
                                 <div>
                                     <strong>Estado actual del contenido:</strong>
-                                    <span class="badge-estado" [attr.data-estado]="rep.objetivo.estado">
-                                        {{ formatearEstado(rep.objetivo.estado) }}
+                                    <span class="badge-estado" [attr.data-estado]="rep.objetivo?.estado">
+                                        {{ formatearEstado(rep.objetivo?.estado || 'desconocido') }}
                                     </span>
                                 </div>
                                 <div>
@@ -162,53 +182,91 @@
                                     (ngModelChange)="establecerDetalle('rep_' + rep.id_reporte, $event)"
                                 />
 
-                                <div class="acciones-fila">
-                                    @if (rep.estado === 'pendiente') {
-                                        <button
-                                            type="button"
-                                            class="btn-accion btn-info"
-                                            [disabled]="procesandoAccion()"
-                                            (click)="cambiarEstadoReporte(rep, 'en_revision')"
-                                        >
-                                            Marcar en revisión
-                                        </button>
+                                <div class="acciones-grupos">
+                                    @if (rep.objetivo?.estado === 'publicado' || rep.objetivo?.estado === 'oculto' || rep.objetivo?.estado === 'rechazado') {
+                                        <div class="accion-grupo">
+                                            <span class="accion-etiqueta">Acción sobre el contenido reportado:</span>
+                                            <div class="acciones-fila">
+                                                @if (rep.objetivo?.estado === 'publicado') {
+                                                    <button
+                                                        type="button"
+                                                        class="btn-accion btn-advertencia"
+                                                        [disabled]="procesandoAccion()"
+                                                        title="Oculta temporalmente el contenido del catálogo público y marca este reporte como resuelto"
+                                                        (click)="ejecutarAccionDesdeReporte(rep, 'ocultar')"
+                                                    >
+                                                        <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
+                                                        <span>Ocultar preventivamente</span>
+                                                    </button>
+                                                    @if (rep.tipo_objetivo === 'producto') {
+                                                        <button
+                                                            type="button"
+                                                            class="btn-accion btn-peligro"
+                                                            [disabled]="procesandoAccion()"
+                                                            title="Retira definitivamente la publicación del catálogo público y cierra este reporte"
+                                                            (click)="ejecutarAccionDesdeReporte(rep, 'retirar')"
+                                                        >
+                                                            <svg lucideTrash [size]="15" aria-hidden="true"></svg>
+                                                            <span>Retirar definitivamente</span>
+                                                        </button>
+                                                    }
+                                                } @else if (rep.objetivo?.estado === 'oculto' || rep.objetivo?.estado === 'rechazado') {
+                                                    <button
+                                                        type="button"
+                                                        class="btn-accion btn-info"
+                                                        [disabled]="procesandoAccion()"
+                                                        title="Restablece el contenido al catálogo público tras comprobar que no hubo infracción"
+                                                        (click)="ejecutarAccionDesdeReporte(rep, 'restablecer')"
+                                                    >
+                                                        <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
+                                                        <span>Restablecer al catálogo</span>
+                                                    </button>
+                                                }
+                                            </div>
+                                        </div>
                                     }
-                                    @if (rep.estado !== 'descartado') {
-                                        <button
-                                            type="button"
-                                            class="btn-accion btn-neutro"
-                                            [disabled]="procesandoAccion()"
-                                            (click)="cambiarEstadoReporte(rep, 'descartado')"
-                                        >
-                                            Descartar reporte
-                                        </button>
-                                    }
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-advertencia"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="ejecutarAccionDesdeReporte(rep, 'ocultar')"
-                                    >
-                                        Ocultar contenido
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-peligro"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="ejecutarAccionDesdeReporte(rep, 'rechazar')"
-                                    >
-                                        Rechazar contenido
-                                    </button>
-                                    @if (rep.tipo_objetivo === 'producto') {
-                                        <button
-                                            type="button"
-                                            class="btn-accion btn-peligro"
-                                            [disabled]="procesandoAccion()"
-                                            (click)="ejecutarAccionDesdeReporte(rep, 'retirar')"
-                                        >
-                                            Retirar publicación
-                                        </button>
-                                    }
+
+                                    <div class="accion-grupo accion-grupo-sancion">
+                                        <span class="accion-etiqueta">Estado del ticket de reporte:</span>
+                                        <div class="acciones-fila">
+                                            @if (rep.estado === 'pendiente') {
+                                                <button
+                                                    type="button"
+                                                    class="btn-accion btn-info"
+                                                    [disabled]="procesandoAccion()"
+                                                    title="Marca el reporte como en revisión administrativa sin modificar aún el contenido"
+                                                    (click)="cambiarEstadoReporte(rep, 'en_revision')"
+                                                >
+                                                    <svg lucideClock [size]="15" aria-hidden="true"></svg>
+                                                    <span>Marcar en revisión</span>
+                                                </button>
+                                            }
+                                            @if (rep.estado !== 'resuelto') {
+                                                <button
+                                                    type="button"
+                                                    class="btn-accion btn-exito"
+                                                    [disabled]="procesandoAccion()"
+                                                    title="Cierra el reporte como atendido"
+                                                    (click)="cambiarEstadoReporte(rep, 'resuelto')"
+                                                >
+                                                    <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                                                    <span>Resolver reporte</span>
+                                                </button>
+                                            }
+                                            @if (rep.estado !== 'descartado') {
+                                                <button
+                                                    type="button"
+                                                    class="btn-accion btn-neutro"
+                                                    [disabled]="procesandoAccion()"
+                                                    title="Cierra el reporte como improcedente"
+                                                    (click)="cambiarEstadoReporte(rep, 'descartado')"
+                                                >
+                                                    <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                                    <span>Descartar reporte</span>
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </article>
@@ -222,7 +280,7 @@
     @if (pestanaActiva() === 'emprendimientos') {
         <section class="panel-seccion">
             <div class="barra-filtros">
-                <h2>Moderación de Emprendimientos</h2>
+                <h3>Moderación de Emprendimientos</h3>
                 <div class="filtro-control">
                     <label for="filtroEmpSelect">Filtrar por estado:</label>
                     <select
@@ -250,11 +308,15 @@
                             <div class="item-encabezado">
                                 <div>
                                     <span class="badge-id">ID #{{ emp.id_emprendimiento }} · {{ emp.categoria }}</span>
-                                    <h3>{{ emp.nombre }}</h3>
+                                    <h4>{{ emp.nombre }}</h4>
                                 </div>
                                 <span class="badge-estado" [attr.data-estado]="emp.estado">
                                     {{ formatearEstado(emp.estado) }}
                                 </span>
+                            </div>
+
+                            <div class="item-imagen">
+                                <app-imagen-negocio [url]="emp.imagen_url" [alt]="emp.nombre" tipo="negocio" [iconSize]="36" />
                             </div>
 
                             <p class="item-descripcion">
@@ -288,38 +350,50 @@
                                 />
 
                                 <div class="acciones-fila">
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-exito"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarEmprendimiento(emp, 'aprobar')"
-                                    >
-                                        Aprobar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-peligro"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarEmprendimiento(emp, 'rechazar')"
-                                    >
-                                        Rechazar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-advertencia"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarEmprendimiento(emp, 'ocultar')"
-                                    >
-                                        Ocultar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-info"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarEmprendimiento(emp, 'restablecer')"
-                                    >
-                                        Restablecer
-                                    </button>
+                                    @if (emp.estado === 'pendiente_revision') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-exito"
+                                            [disabled]="procesandoAccion()"
+                                            title="Aprueba el perfil del emprendimiento para hacerlo visible en el catálogo público"
+                                            (click)="moderarEmprendimiento(emp, 'aprobar')"
+                                        >
+                                            <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                                            <span>Aprobar</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-peligro"
+                                            [disabled]="procesandoAccion()"
+                                            title="Rechaza la solicitud de publicación del emprendimiento con el detalle indicado"
+                                            (click)="moderarEmprendimiento(emp, 'rechazar')"
+                                        >
+                                            <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                            <span>Rechazar</span>
+                                        </button>
+                                    } @else if (emp.estado === 'publicado') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-advertencia"
+                                            [disabled]="procesandoAccion()"
+                                            title="Oculta temporalmente el emprendimiento del catálogo público"
+                                            (click)="moderarEmprendimiento(emp, 'ocultar')"
+                                        >
+                                            <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
+                                            <span>Ocultar</span>
+                                        </button>
+                                    } @else if (emp.estado === 'oculto' || emp.estado === 'rechazado') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-info"
+                                            [disabled]="procesandoAccion()"
+                                            title="Restablece el emprendimiento a estado publicado en el catálogo"
+                                            (click)="moderarEmprendimiento(emp, 'restablecer')"
+                                        >
+                                            <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
+                                            <span>Restablecer</span>
+                                        </button>
+                                    }
                                 </div>
                             </div>
                         </article>
@@ -333,7 +407,7 @@
     @if (pestanaActiva() === 'publicaciones') {
         <section class="panel-seccion">
             <div class="barra-filtros">
-                <h2>Moderación de Publicaciones (Productos y Servicios)</h2>
+                <h3>Moderación de Publicaciones (Productos y Servicios)</h3>
                 <div class="filtro-control">
                     <label for="filtroPubSelect">Filtrar por estado:</label>
                     <select
@@ -364,11 +438,15 @@
                                     <span class="badge-id">
                                         ID #{{ pub.id_producto }} · {{ pub.tipo === 'servicio' ? 'Servicio' : 'Producto' }} · {{ pub.categoria }}
                                     </span>
-                                    <h3>{{ pub.nombre }}</h3>
+                                    <h4>{{ pub.nombre }}</h4>
                                 </div>
                                 <span class="badge-estado" [attr.data-estado]="pub.estado">
                                     {{ formatearEstado(pub.estado) }}
                                 </span>
+                            </div>
+
+                            <div class="item-imagen">
+                                <app-imagen-negocio [url]="pub.imagen_url" [alt]="pub.nombre" [tipo]="pub.tipo" [iconSize]="36" />
                             </div>
 
                             <p class="item-descripcion">
@@ -402,46 +480,62 @@
                                 />
 
                                 <div class="acciones-fila">
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-exito"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'aprobar')"
-                                    >
-                                        Aprobar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-peligro"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'rechazar')"
-                                    >
-                                        Rechazar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-advertencia"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'ocultar')"
-                                    >
-                                        Ocultar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-info"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'restablecer')"
-                                    >
-                                        Restablecer
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-neutro"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'retirar')"
-                                    >
-                                        Retirar
-                                    </button>
+                                    @if (pub.estado === 'pendiente_revision') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-exito"
+                                            [disabled]="procesandoAccion()"
+                                            title="Aprueba la publicación para mostrarla en el catálogo público"
+                                            (click)="moderarPublicacion(pub, 'aprobar')"
+                                        >
+                                            <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                                            <span>Aprobar</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-peligro"
+                                            [disabled]="procesandoAccion()"
+                                            title="Rechaza la publicación con la justificación registrada"
+                                            (click)="moderarPublicacion(pub, 'rechazar')"
+                                        >
+                                            <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                            <span>Rechazar</span>
+                                        </button>
+                                    } @else if (pub.estado === 'publicado') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-advertencia"
+                                            [disabled]="procesandoAccion()"
+                                            title="Oculta temporalmente la publicación del catálogo público"
+                                            (click)="moderarPublicacion(pub, 'ocultar')"
+                                        >
+                                            <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
+                                            <span>Ocultar</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-neutro"
+                                            [disabled]="procesandoAccion()"
+                                            title="Retira la publicación del catálogo de forma definitiva"
+                                            (click)="moderarPublicacion(pub, 'retirar')"
+                                        >
+                                            <svg lucideTrash [size]="15" aria-hidden="true"></svg>
+                                            <span>Retirar</span>
+                                        </button>
+                                    } @else if (pub.estado === 'oculto' || pub.estado === 'rechazado') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-info"
+                                            [disabled]="procesandoAccion()"
+                                            title="Restablece la publicación a estado publicado en el catálogo"
+                                            (click)="moderarPublicacion(pub, 'restablecer')"
+                                        >
+                                            <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
+                                            <span>Restablecer</span>
+                                        </button>
+                                    } @else if (pub.estado === 'retirado') {
+                                        <p class="estado-retirado-info">Publicación retirada</p>
+                                    }
                                 </div>
                             </div>
                         </article>
@@ -455,7 +549,7 @@
     @if (pestanaActiva() === 'historial') {
         <section class="panel-seccion">
             <div class="barra-filtros">
-                <h2>Historial de Acciones de Moderación (Auditoría)</h2>
+                <h3>Historial de Acciones de Moderación (Auditoría)</h3>
             </div>
 
             @if (cargando()) {
@@ -502,5 +596,4 @@
             }
         </section>
     }
-</main>
-
+</div>

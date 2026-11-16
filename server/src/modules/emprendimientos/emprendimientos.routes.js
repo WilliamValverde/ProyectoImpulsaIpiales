@@ -3,6 +3,7 @@
 const express = require('express');
 
 const authenticate = require('../../middlewares/authenticate');
+const uploadImagen = require('../../middlewares/upload-imagen');
 const controller   = require('./emprendimientos.controller');
 
 const router = express.Router();
@@ -24,11 +25,11 @@ router.get('/mi-perfil', authenticate, controller.obtenerMiPerfil);
 
 // POST /api/v1/emprendimientos
 // Registra un nuevo emprendimiento para el usuario en sesión (HU-03)
-router.post('/', authenticate, controller.crear);
+router.post('/', authenticate, uploadImagen.single('imagen'), controller.crear);
 
 // PUT /api/v1/emprendimientos/mi-perfil
 // Actualiza el emprendimiento del usuario en sesión (HU-04)
-router.put('/mi-perfil', authenticate, controller.actualizar);
+router.put('/mi-perfil', authenticate, uploadImagen.single('imagen'), controller.actualizar);
 
 // ==========================================
 // Rutas Públicas Parametrizadas (HU-09)
