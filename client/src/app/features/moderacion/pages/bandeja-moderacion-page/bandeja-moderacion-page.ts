@@ -310,7 +310,9 @@ export class BandejaModeracionPageComponent implements OnInit {
         const clave = `rep_${reporte.id_reporte}`;
         const detalle =
             this.obtenerDetalle(clave).trim() ||
-            `Acción '${accion}' aplicada a partir del reporte #${reporte.id_reporte}.`;
+            (accion === 'restablecer'
+                ? `Contenido restablecido al catálogo tras revisión del reporte #${reporte.id_reporte}.`
+                : `Acción '${accion}' aplicada a partir del reporte #${reporte.id_reporte}.`);
 
         this.moderacionService
             .registrarAccion({

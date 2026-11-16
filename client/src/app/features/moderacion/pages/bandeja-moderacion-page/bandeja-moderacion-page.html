@@ -182,69 +182,91 @@
                                     (ngModelChange)="establecerDetalle('rep_' + rep.id_reporte, $event)"
                                 />
 
-                                <div class="acciones-fila">
-                                    @if (rep.estado !== 'resuelto') {
-                                        <button
-                                            type="button"
-                                            class="btn-accion btn-exito"
-                                            [disabled]="procesandoAccion()"
-                                            (click)="cambiarEstadoReporte(rep, 'resuelto')"
-                                        >
-                                            <svg lucideCheck [size]="15" aria-hidden="true"></svg>
-                                            <span>Resolver reporte</span>
-                                        </button>
+                                <div class="acciones-grupos">
+                                    @if (rep.objetivo?.estado === 'publicado' || rep.objetivo?.estado === 'oculto' || rep.objetivo?.estado === 'rechazado') {
+                                        <div class="accion-grupo">
+                                            <span class="accion-etiqueta">Acción sobre el contenido reportado:</span>
+                                            <div class="acciones-fila">
+                                                @if (rep.objetivo?.estado === 'publicado') {
+                                                    <button
+                                                        type="button"
+                                                        class="btn-accion btn-advertencia"
+                                                        [disabled]="procesandoAccion()"
+                                                        title="Oculta temporalmente el contenido del catálogo público y marca este reporte como resuelto"
+                                                        (click)="ejecutarAccionDesdeReporte(rep, 'ocultar')"
+                                                    >
+                                                        <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
+                                                        <span>Ocultar preventivamente</span>
+                                                    </button>
+                                                    @if (rep.tipo_objetivo === 'producto') {
+                                                        <button
+                                                            type="button"
+                                                            class="btn-accion btn-peligro"
+                                                            [disabled]="procesandoAccion()"
+                                                            title="Retira definitivamente la publicación del catálogo público y cierra este reporte"
+                                                            (click)="ejecutarAccionDesdeReporte(rep, 'retirar')"
+                                                        >
+                                                            <svg lucideTrash [size]="15" aria-hidden="true"></svg>
+                                                            <span>Retirar definitivamente</span>
+                                                        </button>
+                                                    }
+                                                } @else if (rep.objetivo?.estado === 'oculto' || rep.objetivo?.estado === 'rechazado') {
+                                                    <button
+                                                        type="button"
+                                                        class="btn-accion btn-info"
+                                                        [disabled]="procesandoAccion()"
+                                                        title="Restablece el contenido al catálogo público tras comprobar que no hubo infracción"
+                                                        (click)="ejecutarAccionDesdeReporte(rep, 'restablecer')"
+                                                    >
+                                                        <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
+                                                        <span>Restablecer al catálogo</span>
+                                                    </button>
+                                                }
+                                            </div>
+                                        </div>
                                     }
-                                    @if (rep.estado === 'pendiente') {
-                                        <button
-                                            type="button"
-                                            class="btn-accion btn-info"
-                                            [disabled]="procesandoAccion()"
-                                            (click)="cambiarEstadoReporte(rep, 'en_revision')"
-                                        >
-                                            <svg lucideClock [size]="15" aria-hidden="true"></svg>
-                                            <span>Marcar en revisión</span>
-                                        </button>
-                                    }
-                                    @if (rep.estado !== 'descartado') {
-                                        <button
-                                            type="button"
-                                            class="btn-accion btn-neutro"
-                                            [disabled]="procesandoAccion()"
-                                            (click)="cambiarEstadoReporte(rep, 'descartado')"
-                                        >
-                                            <svg lucideBan [size]="15" aria-hidden="true"></svg>
-                                            <span>Descartar reporte</span>
-                                        </button>
-                                    }
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-advertencia"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="ejecutarAccionDesdeReporte(rep, 'ocultar')"
-                                    >
-                                        <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
-                                        <span>{{ rep.tipo_objetivo === 'emprendimiento' ? 'Ocultar emprendimiento' : 'Ocultar publicación' }}</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-peligro"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="ejecutarAccionDesdeReporte(rep, 'rechazar')"
-                                    >
-                                        <svg lucideBan [size]="15" aria-hidden="true"></svg>
-                                        <span>Rechazar contenido</span>
-                                    </button>
-                                    @if (rep.tipo_objetivo === 'producto') {
-                                        <button
-                                            type="button"
-                                            class="btn-accion btn-peligro"
-                                            [disabled]="procesandoAccion()"
-                                            (click)="ejecutarAccionDesdeReporte(rep, 'retirar')"
-                                        >
-                                            <svg lucideTrash [size]="15" aria-hidden="true"></svg>
-                                            <span>Retirar publicación</span>
-                                        </button>
-                                    }
+
+                                    <div class="accion-grupo accion-grupo-sancion">
+                                        <span class="accion-etiqueta">Estado del ticket de reporte:</span>
+                                        <div class="acciones-fila">
+                                            @if (rep.estado === 'pendiente') {
+                                                <button
+                                                    type="button"
+                                                    class="btn-accion btn-info"
+                                                    [disabled]="procesandoAccion()"
+                                                    title="Marca el reporte como en revisión administrativa sin modificar aún el contenido"
+                                                    (click)="cambiarEstadoReporte(rep, 'en_revision')"
+                                                >
+                                                    <svg lucideClock [size]="15" aria-hidden="true"></svg>
+                                                    <span>Marcar en revisión</span>
+                                                </button>
+                                            }
+                                            @if (rep.estado !== 'resuelto') {
+                                                <button
+                                                    type="button"
+                                                    class="btn-accion btn-exito"
+                                                    [disabled]="procesandoAccion()"
+                                                    title="Cierra el reporte como atendido"
+                                                    (click)="cambiarEstadoReporte(rep, 'resuelto')"
+                                                >
+                                                    <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                                                    <span>Resolver reporte</span>
+                                                </button>
+                                            }
+                                            @if (rep.estado !== 'descartado') {
+                                                <button
+                                                    type="button"
+                                                    class="btn-accion btn-neutro"
+                                                    [disabled]="procesandoAccion()"
+                                                    title="Cierra el reporte como improcedente"
+                                                    (click)="cambiarEstadoReporte(rep, 'descartado')"
+                                                >
+                                                    <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                                    <span>Descartar reporte</span>
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </article>
@@ -328,42 +350,50 @@
                                 />
 
                                 <div class="acciones-fila">
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-exito"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarEmprendimiento(emp, 'aprobar')"
-                                    >
-                                        <svg lucideCheck [size]="15" aria-hidden="true"></svg>
-                                        <span>Aprobar</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-peligro"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarEmprendimiento(emp, 'rechazar')"
-                                    >
-                                        <svg lucideBan [size]="15" aria-hidden="true"></svg>
-                                        <span>Rechazar</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-advertencia"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarEmprendimiento(emp, 'ocultar')"
-                                    >
-                                        <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
-                                        <span>Ocultar</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-info"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarEmprendimiento(emp, 'restablecer')"
-                                    >
-                                        <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
-                                        <span>Restablecer</span>
-                                    </button>
+                                    @if (emp.estado === 'pendiente_revision') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-exito"
+                                            [disabled]="procesandoAccion()"
+                                            title="Aprueba el perfil del emprendimiento para hacerlo visible en el catálogo público"
+                                            (click)="moderarEmprendimiento(emp, 'aprobar')"
+                                        >
+                                            <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                                            <span>Aprobar</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-peligro"
+                                            [disabled]="procesandoAccion()"
+                                            title="Rechaza la solicitud de publicación del emprendimiento con el detalle indicado"
+                                            (click)="moderarEmprendimiento(emp, 'rechazar')"
+                                        >
+                                            <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                            <span>Rechazar</span>
+                                        </button>
+                                    } @else if (emp.estado === 'publicado') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-advertencia"
+                                            [disabled]="procesandoAccion()"
+                                            title="Oculta temporalmente el emprendimiento del catálogo público"
+                                            (click)="moderarEmprendimiento(emp, 'ocultar')"
+                                        >
+                                            <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
+                                            <span>Ocultar</span>
+                                        </button>
+                                    } @else if (emp.estado === 'oculto' || emp.estado === 'rechazado') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-info"
+                                            [disabled]="procesandoAccion()"
+                                            title="Restablece el emprendimiento a estado publicado en el catálogo"
+                                            (click)="moderarEmprendimiento(emp, 'restablecer')"
+                                        >
+                                            <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
+                                            <span>Restablecer</span>
+                                        </button>
+                                    }
                                 </div>
                             </div>
                         </article>
@@ -450,51 +480,62 @@
                                 />
 
                                 <div class="acciones-fila">
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-exito"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'aprobar')"
-                                    >
-                                        <svg lucideCheck [size]="15" aria-hidden="true"></svg>
-                                        <span>Aprobar</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-peligro"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'rechazar')"
-                                    >
-                                        <svg lucideBan [size]="15" aria-hidden="true"></svg>
-                                        <span>Rechazar</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-advertencia"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'ocultar')"
-                                    >
-                                        <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
-                                        <span>Ocultar</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-info"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'restablecer')"
-                                    >
-                                        <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
-                                        <span>Restablecer</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn-accion btn-neutro"
-                                        [disabled]="procesandoAccion()"
-                                        (click)="moderarPublicacion(pub, 'retirar')"
-                                    >
-                                        <svg lucideTrash [size]="15" aria-hidden="true"></svg>
-                                        <span>Retirar</span>
-                                    </button>
+                                    @if (pub.estado === 'pendiente_revision') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-exito"
+                                            [disabled]="procesandoAccion()"
+                                            title="Aprueba la publicación para mostrarla en el catálogo público"
+                                            (click)="moderarPublicacion(pub, 'aprobar')"
+                                        >
+                                            <svg lucideCheck [size]="15" aria-hidden="true"></svg>
+                                            <span>Aprobar</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-peligro"
+                                            [disabled]="procesandoAccion()"
+                                            title="Rechaza la publicación con la justificación registrada"
+                                            (click)="moderarPublicacion(pub, 'rechazar')"
+                                        >
+                                            <svg lucideBan [size]="15" aria-hidden="true"></svg>
+                                            <span>Rechazar</span>
+                                        </button>
+                                    } @else if (pub.estado === 'publicado') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-advertencia"
+                                            [disabled]="procesandoAccion()"
+                                            title="Oculta temporalmente la publicación del catálogo público"
+                                            (click)="moderarPublicacion(pub, 'ocultar')"
+                                        >
+                                            <svg lucideEyeOff [size]="15" aria-hidden="true"></svg>
+                                            <span>Ocultar</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-neutro"
+                                            [disabled]="procesandoAccion()"
+                                            title="Retira la publicación del catálogo de forma definitiva"
+                                            (click)="moderarPublicacion(pub, 'retirar')"
+                                        >
+                                            <svg lucideTrash [size]="15" aria-hidden="true"></svg>
+                                            <span>Retirar</span>
+                                        </button>
+                                    } @else if (pub.estado === 'oculto' || pub.estado === 'rechazado') {
+                                        <button
+                                            type="button"
+                                            class="btn-accion btn-info"
+                                            [disabled]="procesandoAccion()"
+                                            title="Restablece la publicación a estado publicado en el catálogo"
+                                            (click)="moderarPublicacion(pub, 'restablecer')"
+                                        >
+                                            <svg lucideRotateCcw [size]="15" aria-hidden="true"></svg>
+                                            <span>Restablecer</span>
+                                        </button>
+                                    } @else if (pub.estado === 'retirado') {
+                                        <p class="estado-retirado-info">Publicación retirada</p>
+                                    }
                                 </div>
                             </div>
                         </article>
