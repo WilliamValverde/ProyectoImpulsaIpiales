@@ -110,10 +110,28 @@ async function listarPublicas(req, res, next) {
     }
 }
 
+/**
+ * GET /api/v1/publicaciones/:id
+ * Detalle público de un producto o servicio publicado junto con los datos
+ * de contacto de su emprendimiento y publicaciones relacionadas.
+ */
+async function obtenerPublicaPorId(req, res, next) {
+    try {
+        const resultado = await publicacionesService.obtenerPublicacionPublicaPorId(req.params.id);
+        res.status(200).json({ data: resultado });
+    } catch (error) {
+        if (error.status === 400 || error.status === 404) {
+            return res.status(error.status).json({ message: error.message });
+        }
+        next(error);
+    }
+}
+
 module.exports = {
     crear,
     listarMisPublicaciones,
     listarPublicas,
+    obtenerPublicaPorId,
     actualizar,
     retirar,
 };

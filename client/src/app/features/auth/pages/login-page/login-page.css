@@ -151,6 +151,25 @@
     color: var(--color-text-main);
 }
 
+.campo-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.enlace-olvide {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-primary);
+    text-decoration: none;
+}
+
+.enlace-olvide:hover {
+    color: var(--color-primary-hover);
+    text-decoration: underline;
+}
+
 .input-con-icono {
     position: relative;
     display: flex;

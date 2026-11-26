@@ -15,16 +15,19 @@ const router = express.Router();
 // Listado global de productos y servicios publicados (con búsqueda, categoría, tipo, precio y orden)
 router.get('/', controller.listarPublicas);
 
-// Todos los endpoints de gestión privada requieren sesión autenticada con MFA verificado
+// GET /api/v1/publicaciones/mis-publicaciones (privada; declarada antes de /:id para evitar colisión)
+router.get('/mis-publicaciones', authenticate, controller.listarMisPublicaciones);
+
+// GET /api/v1/publicaciones/:id
+// Detalle público de un producto o servicio publicado con datos de contacto de su emprendimiento
+router.get('/:id', controller.obtenerPublicaPorId);
+
+// Todos los demás endpoints de gestión privada requieren sesión autenticada con MFA verificado
 router.use(authenticate);
 
 // POST /api/v1/publicaciones
 // Registra un nuevo producto o servicio para el emprendimiento del usuario (HU-05)
 router.post('/', uploadImagen.single('imagen'), controller.crear);
-
-// GET /api/v1/publicaciones/mis-publicaciones
-// Devuelve las publicaciones del emprendimiento del usuario autenticado
-router.get('/mis-publicaciones', controller.listarMisPublicaciones);
 
 // PUT /api/v1/publicaciones/:id
 // Actualiza un producto o servicio propio; fuerza re-moderación (HU-06)

@@ -14,6 +14,10 @@ import {
     MfaVerificarRequest,
     MfaDesactivarRequest,
     MfaEstadoResponse,
+    RecuperarPasswordRequest,
+    RecuperarPasswordResponse,
+    RestablecerPasswordRequest,
+    RestablecerPasswordResponse,
 } from '../models/auth.model';
 
 @Injectable({
@@ -73,6 +77,20 @@ export class AuthApiService {
     desactivarMfa(datos: MfaDesactivarRequest): Observable<MfaEstadoResponse> {
         return this.http.post<MfaEstadoResponse>(
             `${environment.apiUrl}/auth/mfa/desactivar`,
+            datos
+        );
+    }
+
+    recuperarPassword(datos: RecuperarPasswordRequest): Observable<RecuperarPasswordResponse> {
+        return this.http.post<RecuperarPasswordResponse>(
+            `${environment.apiUrl}/auth/recuperar-password`,
+            datos
+        );
+    }
+
+    restablecerPassword(datos: RestablecerPasswordRequest): Observable<RestablecerPasswordResponse> {
+        return this.http.post<RestablecerPasswordResponse>(
+            `${environment.apiUrl}/auth/restablecer-password`,
             datos
         );
     }

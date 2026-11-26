@@ -1,156 +1,172 @@
 # Impulsa Ipiales
 
-Plataforma web publicitaria para fortalecer la visibilidad digital de emprendimientos y comerciantes del municipio de Ipiales, Nariño.
+Plataforma web publicitaria estilo vitrina digital y marketplace local para fortalecer la visibilidad de emprendimientos, productos y servicios del municipio de Ipiales, Nariño.
 
-## Propósito y alcance
+> **Alcance comercial:** Impulsa Ipiales conecta visitantes con comercios locales verificados mediante trato directo (WhatsApp, teléfono, correo y redes sociales), **sin pasarela de pagos en línea ni comisiones por venta**. Incluye una **Lista de Consulta por WhatsApp** gestionada en el navegador para cotizar varios productos agrupados por emprendimiento.
 
-Impulsa Ipiales será una vitrina digital: permite presentar emprendimientos y consultar sus productos o servicios, con datos de contacto para facilitar el acercamiento entre comerciantes y visitantes. El MVP **no** incluye carrito de compras, pasarela de pagos, pedidos ni comisiones por venta.
+---
 
-El alcance funcional propuesto contempla:
+## Arquitectura y Stack Tecnológico
 
-- Sitio público y catálogo.
-- Registro e inicio de sesión de emprendedores.
-- Gestión del perfil de un emprendimiento y sus publicaciones.
-- Autenticación reforzada para proteger las cuentas de gestión.
-- Políticas de publicación, reporte de contenido y moderación administrativa.
-- Registro de visualizaciones y estadísticas básicas.
+| Capa | Tecnología | Detalles clave |
+| --- | --- | --- |
+| **Frontend** | Angular 22 (`Standalone Components` + `Signals`) | Diseño global *Ciudad de las Nubes Verdes* (`#064E3B`, `#047857`, `#D97706`), tipografía `Plus Jakarta Sans` / `Inter`, iconos `@lucide/angular`, `ReactiveFormsModule`. |
+| **Backend** | Node.js + Express 5 (API REST `/api/v1`) | Arquitectura modular por dominio (`routes → controller → service → repository`), subida de imágenes con `multer` (`/uploads`), `helmet`, `cors`, `express-rate-limit`. |
+| **Base de datos** | MySQL 8.0+ (`mysql2/promise`) | Esquema relacional en `database/migrations/`, integridad con `CHECK` y `FOREIGN KEY`, semillas iniciales en `database/seeds.sql`. |
+| **Seguridad** | `scrypt` + JWT + TOTP 2FA + Tokens SHA-256 | Cifrado de contraseñas con `scrypt`, sesiones JWT, segundo factor TOTP cifrado con AES-256-GCM (`HU-13`) y recuperación de contraseña con tokens de un solo uso (vigencia 20 min) o 2FA activo. |
 
-Las funcionalidades nuevas derivadas de la retroalimentación del docente se deben validar con el cliente académico y priorizar según el tiempo del curso.
+---
 
-## Stack previsto
+## Mapa de Rutas Principales
 
-- Frontend: Angular.
-- Backend: Node.js + Express, API REST.
-- Base de datos: MySQL.
-- Autenticación prevista: JWT; segundo factor TOTP por definir e implementar.
-- Control de versiones: Git y GitHub.
+### Rutas Públicas (Visitantes)
+- `/` — Landing page institucional (*Hero*, categorías interactivas, productos recientes, emprendimientos destacados y sección *Cómo funciona*, `HU-19`).
+- `/catalogo` — Catálogo público con pestañas **Productos y Servicios** / **Emprendimientos**, filtros laterales (texto, categoría, tipo, rango COP) y ordenamiento (`HU-08`, `HU-12`).
+- `/catalogo/producto/:id` — Ficha individual de producto/servicio con galería de miniaturas, ficha técnica, consulta directa por WhatsApp, agregado a la Lista de Consulta, visualizaciones deduplicadas (`HU-17`) y reporte ciudadano (`HU-15`).
+- `/catalogo/:id` — Storefront público del emprendimiento con contacto directo, catálogo interno, analítica (`HU-17`) y reporte (`HU-15`).
+- `/login` — Inicio de sesión split-screen con soporte para paso 2 de verificación 2FA (`HU-02`, `HU-13`).
+- `/registro` — Registro de nuevas cuentas de emprendedor (`HU-01`).
+- `/recuperar-password` — Solicitud de enlace temporal por correo o restablecimiento inmediato mediante 2FA activo.
+- `/restablecer-password?token=...` — Definición de nueva contraseña con indicador visual de fortaleza.
 
-## Estructura de alto nivel
+### Rutas de Emprendedor (Requieren sesión JWT)
+- `/panel` — Dashboard con sidebar lateral:
+  - **Políticas de Publicación** (puerta bloqueante hasta aceptar términos vigentes, `HU-14`).
+  - **Resumen general** con progreso del perfil comercial.
+  - **Mi Emprendimiento** (registro, edición y carga de imagen, `HU-03`, `HU-04`).
+  - **Mi Catálogo** (crear, editar, subir fotografía y retirar publicaciones con soft delete, `HU-05`, `HU-06`, `HU-07`).
+  - **Estadísticas** (métricas de visualizaciones deduplicadas del perfil y por oferta, `HU-18`).
+  - **Seguridad y Cuenta** (activación y desactivación de 2FA TOTP, `HU-13`).
+
+### Rutas de Administrador (Requieren sesión JWT + rol `administrador`)
+- `/panel` (sección **Bandeja de Moderación**, también accesible vía redirección desde `/moderacion`):
+  - **Reportes:** acciones sobre el contenido (*Ocultar preventivamente*, *Retirar definitivamente*, *Restablecer al catálogo*) y gestión del ticket (*Marcar en revisión*, *Resolver reporte*, *Descartar reporte*).
+  - **Emprendimientos y Publicaciones:** acciones contextuales según estado (`pendiente_revision`, `publicado`, `oculto`, `rechazado`, `retirado`).
+  - **Historial de auditoría:** registro inmutable de decisiones administrativas (`HU-16`).
+
+---
+
+## Estructura de Carpetas
 
 ```text
 IMPULSA_IPIALES/
-├── client/                  # Aplicación Angular
+├── client/                                 # Aplicación Angular 22
+│   └── src/app/
+│       ├── core/                           # AuthService, guards (auth, admin), authInterceptor
+│       ├── shared/                         # ImagenNegocioComponent, utilidades FormData / URLs
+│       └── features/
+│           ├── home/                       # Landing page institucional (HU-19)
+│           ├── catalog/                    # Catálogo, detalle negocio, detalle producto, reporte-modal,
+│           │                               # ConsultaWhatsappService y ConsultaWhatsappDrawerComponent
+│           ├── auth/                       # Login, Registro, Recuperar y Restablecer contraseña
+│           ├── dashboard/                  # Panel unificado con sidebar (emprendedor y admin)
+│           ├── emprendimientos/            # Servicio y modelos del perfil comercial
+│           ├── publicaciones/              # Servicio y modelos de productos/servicios
+│           ├── estadisticas/               # Servicio de visualizaciones y métricas (HU-17, HU-18)
+│           └── moderacion/                 # Bandeja de Moderación embebida (HU-16)
+├── server/                                 # API REST Node.js + Express 5
+│   ├── src/
+│   │   ├── config/                         # Variables de entorno (env.js)
+│   │   ├── database/                       # Pool MySQL (pool.js)
+│   │   ├── middlewares/                    # authenticate, authorize-role, upload-imagen, error-handler
+│   │   ├── routes/                         # Enrutador raíz /api/v1
+│   │   └── modules/                        # auth, categorias, politicas, emprendimientos,
+│   │                                       # publicaciones, reportes, moderacion, estadisticas
+│   ├── uploads/                            # Imágenes locales servidas en /uploads
+│   ├── .env.example                        # Plantilla de variables de entorno
+│   └── package.json
 ├── database/
 │   ├── 00_create_database.sql
 │   ├── migrations/
-│   │   └── 001_initial_schema.sql
+│   │   ├── 001_initial_schema.sql
+│   │   └── 002_tokens_recuperacion.sql
 │   └── seeds.sql
-├── docs/                    # Requisitos y documentación técnica
-├── server/                  # API Node.js + Express
-│   ├── src/
-│   ├── .env                 # Archivo local, no versionar
-│   ├── .env.example
-│   └── package.json
-├── .gitignore
+├── docs/                                   # Arquitectura, requisitos, HU, modelo de datos y pruebas
+├── CHANGELOG.md                            # Historial de versiones (2.0.0-ui, 2.1.0)
 └── README.md
 ```
 
-## Requisitos de desarrollo
+---
 
-- Node.js y npm compatibles con las versiones fijadas por el equipo.
-- MySQL 8.0.16 o posterior para el esquema actual (usa restricciones `CHECK` y la colación `utf8mb4_0900_ai_ci`).
-- MySQL Workbench u otra herramienta para ejecutar los scripts SQL.
+## Variables de Entorno (`server/.env`)
 
-Confirma las versiones instaladas con:
-
-```bash
-node --version
-npm --version
-```
-
-Dentro de `client`:
-
-```bash
-npx ng version
-```
-
-## Configuración local
-
-### 1. Crear la base de datos
-
-1. Abre una conexión administrativa en MySQL Workbench.
-2. Ejecuta `database/00_create_database.sql`.
-3. Ejecuta `database/migrations/001_initial_schema.sql` con una cuenta que tenga permisos para crear tablas en `impulsa_ipiales`.
-4. Ejecuta `database/seeds.sql` para cargar categorías de referencia.
-5. Verifica con `USE impulsa_ipiales; SHOW TABLES;`.
-
-Los scripts deben ejecutarse en ese orden. La migración inicial está pensada para una base vacía. `CREATE TABLE IF NOT EXISTS` evita algunos errores al repetirla, pero **no actualiza tablas existentes** si el esquema cambia. Después de compartir la migración con el equipo, los cambios estructurales deben registrarse en una nueva migración numerada.
-
-### 2. Crear el usuario de la aplicación
-
-No conectes el backend con `root`. Desde una conexión administrativa, crea una cuenta dedicada. Sustituye la contraseña de ejemplo por una contraseña segura:
-
-```sql
-CREATE USER 'impulsa_app'@'localhost'
-  IDENTIFIED BY 'REEMPLAZA_POR_UNA_CLAVE_SEGURA';
-
-GRANT SELECT, INSERT, UPDATE, DELETE
-  ON impulsa_ipiales.*
-  TO 'impulsa_app'@'localhost';
-```
-
-Estos privilegios son para el funcionamiento normal de la aplicación. Para crear o alterar tablas, utiliza una cuenta de desarrollo/administración controlada; no concedas permisos DDL a la cuenta de ejecución sin necesidad.
-
-Si el usuario ya existe, no repitas `CREATE USER`: verifica sus privilegios con `SHOW GRANTS FOR 'impulsa_app'@'localhost';` y, si hace falta, cambia su contraseña mediante `ALTER USER`.
-
-### 3. Configurar las variables del backend
-
-Copia `server/.env.example` como `server/.env` y completa la contraseña real. El archivo `.env` nunca debe subirse a GitHub.
+Copia `server/.env.example` como `server/.env` (nunca versiones `.env`):
 
 ```dotenv
 NODE_ENV=development
 PORT=3001
 CLIENT_ORIGIN=http://localhost:4200
+
 DB_HOST=localhost
 DB_PORT=3306
 DB_USER=impulsa_app
 DB_PASSWORD=TU_CLAVE_LOCAL
 DB_NAME=impulsa_ipiales
+
+# Autenticación JWT y 2FA (HU-02, HU-13)
+JWT_SECRET=clave_secreta_de_al_menos_32_caracteres
+JWT_EXPIRES_IN_SECONDS=28800
+MFA_ENCRYPTION_KEY=clave_aes_de_al_menos_32_caracteres
+MFA_ISSUER=Impulsa Ipiales
+
+# Correo SMTP opcional para recuperación de contraseña
+# Si se omiten en desarrollo (NODE_ENV !== 'production'), el backend imprime el enlace
+# en consola y devuelve `devResetUrl` para pruebas locales inmediatas.
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM="Impulsa Ipiales <no-reply@impulsaipiales.local>"
 ```
 
-Los nombres deben coincidir con los usados por `server/src/config/env.js`.
+---
 
-### 4. Instalar dependencias y ejecutar
+## Guía Rápida de Instalación, Ejecución y Pruebas
 
-En una terminal, iniciar el backend:
+### 1. Base de datos (MySQL 8.0.16+)
+Ejecuta los scripts en orden desde MySQL Workbench o CLI:
+1. `database/00_create_database.sql`
+2. `database/migrations/001_initial_schema.sql`
+3. `database/migrations/002_tokens_recuperacion.sql` *(el backend también ejecuta `CREATE TABLE IF NOT EXISTS tokens_recuperacion` de forma segura si el usuario de BD cuenta con permisos)*
+4. `database/seeds.sql`
 
+### 2. Backend (`server/`)
 ```bash
 cd server
 npm ci
 npm run dev
 ```
+- Chequeo de salud: `GET http://localhost:3001/api/v1/health`
 
-Si todavía no existe `package-lock.json` en `server`, ejecuta `npm install` una sola vez y versiona `package-lock.json`; luego los integrantes podrán usar `npm ci`.
-
-En otra terminal, iniciar Angular:
-
+### 3. Frontend (`client/`)
 ```bash
 cd client
 npm ci
-npx ng serve
+npm start
+```
+- Aplicación local: `http://localhost:4200`
+
+### 4. Compilación y verificación rápida
+```bash
+# Validar TypeScript y build de producción Angular
+cd client
+npx tsc --noEmit
+npm run build
+
+# Validar carga de la API Express
+cd ../server
+node -e "require('./src/app'); console.log('API OK')"
 ```
 
-Si el proyecto no tiene `package-lock.json`, ejecutar `npm install` una vez primero.
+---
 
-El backend debe exponer el chequeo de salud en `http://localhost:3001/api/v1/health`; el frontend normalmente estará en `http://localhost:4200`.
+## Documentación Complementaria
 
-## Documentación
-
+- [Registro de cambios (CHANGELOG)](CHANGELOG.md)
 - [Arquitectura](docs/arquitectura.md)
 - [Requisitos funcionales y no funcionales](docs/requisitos.md)
 - [Historias de usuario](docs/historias-usuario.md)
 - [Modelo de datos](docs/modelo-datos.md)
 - [Plan de pruebas](docs/pruebas.md)
 - [Guía de colaboración](docs/guia-desarrollo.md)
-
-## Estado del proyecto
-
-Esta documentación describe la línea base propuesta. No significa que todos los módulos estén implementados. Actualiza este apartado a medida que el equipo avance.
-
-- [ ] Estructura inicial de `client` y `server`.
-- [ ] Conexión backend–MySQL validada con la cuenta de aplicación.
-- [ ] Migración inicial aplicada y esquema verificado.
-- [ ] Primer flujo integrado: registro/inicio de sesión y perfil de emprendimiento.
-- [ ] Moderación y reportes.
-- [ ] Registro de visualizaciones y estadísticas.
-- [ ] Pruebas con usuarios del público objetivo.

@@ -1,6 +1,10 @@
+const { createHash, randomBytes } = require('node:crypto');
+
+const env = require('../../config/env');
 const authRepository = require('./auth.repository');
 const { hashPassword, verifyPassword } = require('./password.util');
 const { signToken, verifyToken } = require('./jwt.util');
+const { enviarCorreoRecuperacion } = require('./mailer.util');
 const {
     generarSecretoBase32,
     generarCodigoRecuperacion,
@@ -457,6 +461,174 @@ async function desactivarMfa(idUsuario, { password, codigo }) {
     };
 }
 
+function hashTokenRecuperacion(tokenPlano) {
+    return createHash('sha256').update(String(tokenPlano)).digest('hex');
+}
+
+function validarPasswordSegura(password) {
+    if (typeof password !== 'string' || password === '') {
+        throw crearError(400, 'La nueva contraseña es obligatoria.');
+    }
+
+    if (password.length < 8 || password.length > 72) {
+        throw crearError(400, 'La contraseña debe tener entre 8 y 72 caracteres.');
+    }
+
+    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
+        throw crearError(
+            400,
+            'La contraseña debe incluir al menos una letra mayúscula, una minúscula y un número.'
+        );
+    }
+}
+
+/**
+ * Solicita un enlace de recuperación de contraseña (vigencia: 20 minutos).
+ * Siempre responde con mensaje genérico para evitar enumeración de cuentas.
+ */
+async function solicitarRecuperacionPassword(payload) {
+    const datos = payload && typeof payload === 'object' ? payload : {};
+    const rawCorreo = datos.correo;
+
+    if (typeof rawCorreo !== 'string' || rawCorreo.trim() === '') {
+        throw crearError(400, 'El correo electrónico es obligatorio.');
+    }
+
+    const correo = rawCorreo.trim().toLowerCase();
+    if (correo.length > 254 || !REGEX_CORREO.test(correo)) {
+        throw crearError(400, 'Ingresa un correo electrónico válido.');
+    }
+
+    const respuestaGenerica = {
+        message:
+            'Si el correo está registrado, recibirás las instrucciones para restablecer tu contraseña.',
+    };
+
+    const usuario = await authRepository.buscarParaLogin(correo);
+    if (!usuario || usuario.estado !== 'activo') {
+        return respuestaGenerica;
+    }
+
+    const tokenPlano = randomBytes(32).toString('hex');
+    const tokenHash = hashTokenRecuperacion(tokenPlano);
+
+    await authRepository.crearTokenRecuperacion({
+        idUsuario: usuario.id_usuario,
+        tokenHash,
+        minutosVigencia: 20,
+    });
+
+    const baseCliente = env.clientOrigin.replace(/\/$/, '');
+    const resetUrl = `${baseCliente}/restablecer-password?token=${tokenPlano}`;
+
+    const { enviadoPorCorreo } = await enviarCorreoRecuperacion({
+        correo: usuario.correo,
+        nombre: usuario.nombre,
+        resetUrl,
+    });
+
+    if (!enviadoPorCorreo && env.nodeEnv !== 'production') {
+        console.info(`[Auth] Enlace de recuperación local para ${usuario.correo}: ${resetUrl}`);
+        return {
+            ...respuestaGenerica,
+            devResetUrl: resetUrl,
+        };
+    }
+
+    return respuestaGenerica;
+}
+
+/**
+ * Restablece la contraseña mediante token de un solo uso o mediante 2FA activo
+ * (correo + código TOTP de 6 dígitos o código de recuperación MFA).
+ */
+async function restablecerPassword(payload) {
+    const datos = payload && typeof payload === 'object' ? payload : {};
+    const nuevaPassword = datos.nuevaPassword;
+    const token = typeof datos.token === 'string' ? datos.token.trim() : '';
+    const correoRaw = typeof datos.correo === 'string' ? datos.correo.trim().toLowerCase() : '';
+    const codigo2fa = typeof datos.codigo2fa === 'string' ? datos.codigo2fa.trim() : '';
+
+    validarPasswordSegura(nuevaPassword);
+
+    if (token) {
+        const tokenHash = hashTokenRecuperacion(token);
+        const registro = await authRepository.buscarTokenRecuperacionPorHash(tokenHash);
+
+        if (
+            !registro ||
+            Number(registro.usado) === 1 ||
+            Number(registro.expirado) === 1 ||
+            registro.estado_usuario !== 'activo'
+        ) {
+            throw crearError(
+                400,
+                'El enlace de recuperación es inválido, ya fue utilizado o ha expirado. Solicita uno nuevo.'
+            );
+        }
+
+        const nuevoHash = await hashPassword(nuevaPassword);
+        await authRepository.actualizarPasswordUsuario(registro.id_usuario, nuevoHash);
+        await authRepository.marcarTokenRecuperacionUsado(registro.id_token);
+
+        return {
+            message: 'Tu contraseña ha sido restablecida correctamente. Ya puedes iniciar sesión.',
+        };
+    }
+
+    if (correoRaw && codigo2fa) {
+        if (!REGEX_CORREO.test(correoRaw)) {
+            throw crearError(400, 'Ingresa un correo electrónico válido.');
+        }
+
+        const usuario = await authRepository.buscarParaLogin(correoRaw);
+        if (
+            !usuario ||
+            usuario.estado !== 'activo' ||
+            usuario.mfa_habilitado !== 1 ||
+            !usuario.mfa_secreto_cifrado
+        ) {
+            throw crearError(
+                400,
+                'No fue posible validar la recuperación por 2FA. Verifica tu correo y que tengas la verificación en dos pasos activa.'
+            );
+        }
+
+        const resCodigo = verificarSegundoFactorConPayload(
+            usuario.mfa_secreto_cifrado,
+            codigo2fa
+        );
+
+        if (!resCodigo.valido) {
+            await authRepository.registrarIntentoFallido(usuario.id_usuario);
+            throw crearError(
+                401,
+                resCodigo.motivo || 'El código de verificación 2FA es incorrecto o ha expirado.'
+            );
+        }
+
+        if (resCodigo.secretoActualizado) {
+            await authRepository.actualizarSecretoMfa(
+                usuario.id_usuario,
+                resCodigo.secretoActualizado
+            );
+        }
+
+        const nuevoHash = await hashPassword(nuevaPassword);
+        await authRepository.actualizarPasswordUsuario(usuario.id_usuario, nuevoHash);
+        await authRepository.invalidarTokensUsuario(usuario.id_usuario);
+
+        return {
+            message: 'Tu contraseña ha sido restablecida mediante 2FA. Ya puedes iniciar sesión.',
+        };
+    }
+
+    throw crearError(
+        400,
+        'Debes proporcionar un token de recuperación válido o tu correo junto con el código 2FA.'
+    );
+}
+
 module.exports = {
     registrarEmprendedor,
     iniciarSesion,
@@ -465,4 +637,6 @@ module.exports = {
     confirmarActivacionMfa,
     verificarSegundoFactor,
     desactivarMfa,
+    solicitarRecuperacionPassword,
+    restablecerPassword,
 };

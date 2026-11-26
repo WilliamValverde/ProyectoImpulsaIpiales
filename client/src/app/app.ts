@@ -16,6 +16,7 @@ import {
 import { filter, map, startWith } from 'rxjs';
 
 import { AuthService } from './core/auth/auth.service';
+import { ConsultaWhatsappDrawerComponent } from './features/catalog/components/consulta-whatsapp-drawer/consulta-whatsapp-drawer';
 
 @Component({
   imports: [
@@ -23,6 +24,7 @@ import { AuthService } from './core/auth/auth.service';
     RouterLink,
     RouterLinkActive,
     ReactiveFormsModule,
+    ConsultaWhatsappDrawerComponent,
     LucideLayoutDashboard,
     LucideLayoutGrid,
     LucideLogIn,
@@ -57,7 +59,13 @@ export class App {
   // Las vistas de autenticación y el dashboard del panel usan sus propios layouts dedicados
   readonly mostrarNavbar = computed(() => {
     const rutaBase = this.urlActual().split('?')[0].split('#')[0];
-    return rutaBase !== '/login' && rutaBase !== '/registro' && rutaBase !== '/panel';
+    return (
+      rutaBase !== '/login' &&
+      rutaBase !== '/registro' &&
+      rutaBase !== '/recuperar-password' &&
+      rutaBase !== '/restablecer-password' &&
+      rutaBase !== '/panel'
+    );
   });
 
   buscarEnCatalogo(): void {

@@ -132,19 +132,21 @@
       } @else {
         <div class="prod-grid">
           @for (pub of publicacionesRecientes(); track pub.id_producto) {
-            <a [routerLink]="['/catalogo', pub.id_emprendimiento]" class="prod-card">
-              <div class="prod-img-wrap">
+            <article class="prod-card">
+              <a [routerLink]="['/catalogo/producto', pub.id_producto]" class="prod-img-wrap">
                 <app-imagen-negocio [url]="pub.imagen_url" [alt]="pub.nombre" [tipo]="pub.tipo" [iconSize]="40" />
                 <span class="badge-tipo" [class.badge-servicio]="pub.tipo === 'servicio'">
                   {{ pub.tipo === 'servicio' ? 'Servicio' : 'Producto' }}
                 </span>
-              </div>
+              </a>
               <div class="prod-body">
-                <span class="prod-biz">{{ pub.nombre_emprendimiento }}</span>
-                <h3 class="prod-tit">{{ pub.nombre }}</h3>
+                <a [routerLink]="['/catalogo', pub.id_emprendimiento]" class="prod-biz">{{ pub.nombre_emprendimiento }}</a>
+                <h3 class="prod-tit">
+                  <a [routerLink]="['/catalogo/producto', pub.id_producto]" class="prod-tit-link">{{ pub.nombre }}</a>
+                </h3>
                 <strong class="prod-price">{{ formatearPrecio(pub.precio) }}</strong>
               </div>
-            </a>
+            </article>
           }
         </div>
       }

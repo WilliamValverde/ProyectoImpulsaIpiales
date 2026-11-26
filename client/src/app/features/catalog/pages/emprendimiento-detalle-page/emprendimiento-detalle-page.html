@@ -167,7 +167,7 @@
         <div class="ofertas-grid">
           @for (item of publicaciones(); track item.id) {
             <article class="oferta-card" [class.expandida]="publicacionExpandidaId() === item.id">
-              <div class="oferta-media">
+              <a [routerLink]="['/catalogo/producto', item.id]" class="oferta-media">
                 <app-imagen-negocio
                   [url]="item.imagen_url"
                   [alt]="item.nombre"
@@ -177,14 +177,16 @@
                 <span class="badge-tipo" [class.servicio]="item.tipo === 'servicio'">
                   {{ item.tipo === 'servicio' ? 'Servicio' : 'Producto' }}
                 </span>
-              </div>
+              </a>
 
               <div class="oferta-body">
                 @if (item.nombre_categoria) {
                   <span class="oferta-cat">{{ item.nombre_categoria }}</span>
                 }
 
-                <h3 class="oferta-titulo">{{ item.nombre }}</h3>
+                <h3 class="oferta-titulo">
+                  <a [routerLink]="['/catalogo/producto', item.id]" class="oferta-tit-link">{{ item.nombre }}</a>
+                </h3>
 
                 <p class="oferta-precio">{{ formatearPrecio(item.precio) }}</p>
 

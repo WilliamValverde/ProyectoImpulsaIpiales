@@ -90,6 +90,20 @@ const env = Object.freeze({
         issuer: (process.env.MFA_ISSUER && process.env.MFA_ISSUER.trim()) || 'Impulsa Ipiales',
     }),
 
+    smtp: Object.freeze({
+        host: (process.env.SMTP_HOST && process.env.SMTP_HOST.trim()) || '',
+        port: positiveInteger('SMTP_PORT', 587),
+        secure:
+            process.env.SMTP_SECURE === 'true' ||
+            positiveInteger('SMTP_PORT', 587) === 465,
+        user: (process.env.SMTP_USER && process.env.SMTP_USER.trim()) || '',
+        pass: (process.env.SMTP_PASS && process.env.SMTP_PASS.trim()) || '',
+        from:
+            (process.env.SMTP_FROM && process.env.SMTP_FROM.trim()) ||
+            (process.env.SMTP_USER && process.env.SMTP_USER.trim()) ||
+            'no-reply@impulsaipiales.local',
+    }),
+
     db: Object.freeze({
         host: required('DB_HOST'),
         port: positiveInteger('DB_PORT', 3306),
