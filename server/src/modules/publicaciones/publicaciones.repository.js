@@ -289,6 +289,101 @@ async function listarPublicadas(filtros = {}) {
     return rows;
 }
 
+/**
+ * Obtiene el detalle público de una publicación en estado 'publicado' cuyo
+ * emprendimiento padre también esté 'publicado', incluyendo los datos de
+ * contacto del emprendimiento.
+ *
+ * @param {number|string} idProducto
+ * @returns {Promise<object|undefined>}
+ */
+async function obtenerPublicadaPorId(idProducto) {
+    const [rows] = await pool.execute(
+        `SELECT
+            p.id_producto,
+            p.id_emprendimiento,
+            p.id_categoria_publicacion,
+            p.tipo,
+            p.nombre,
+            p.descripcion,
+            p.precio,
+            p.imagen_url,
+            p.estado,
+            p.fecha_publicacion,
+            p.fecha_creacion,
+            COALESCE(p.id_categoria_publicacion, e.id_categoria_emprendimiento) AS id_categoria,
+            COALESCE(cp.nombre, ce.nombre) AS nombre_categoria,
+            e.nombre AS nombre_emprendimiento,
+            e.descripcion AS descripcion_emprendimiento,
+            e.imagen_url AS imagen_emprendimiento,
+            e.telefono AS telefono_emprendimiento,
+            e.whatsapp AS whatsapp_emprendimiento,
+            e.correo_contacto AS correo_emprendimiento,
+            e.direccion AS direccion_emprendimiento,
+            e.instagram_url AS instagram_emprendimiento,
+            e.facebook_url AS facebook_emprendimiento,
+            e.sitio_web_url AS sitio_web_emprendimiento
+        FROM productos_servicios p
+        JOIN emprendimientos e
+            ON p.id_emprendimiento = e.id_emprendimiento
+        LEFT JOIN categorias_publicaciones cp
+            ON p.id_categoria_publicacion = cp.id_categoria_publicacion
+        LEFT JOIN categorias_emprendimientos ce
+            ON e.id_categoria_emprendimiento = ce.id_categoria_emprendimiento
+        WHERE p.id_producto = ?
+          AND p.estado = 'publicado'
+          AND e.estado = 'publicado'
+        LIMIT 1`,
+        [idProducto]
+    );
+
+    return rows[0];
+}
+
+/**
+ * Lista hasta `limite` publicaciones adicionales en estado 'publicado'
+ * del mismo emprendimiento, excluyendo la publicación actual.
+ *
+ * @param {number|string} idEmprendimiento
+ * @param {number|string} idProductoExcluir
+ * @param {number} [limite=4]
+ * @returns {Promise<Array<object>>}
+ */
+async function listarRelacionadasPublicadas(idEmprendimiento, idProductoExcluir, limite = 4) {
+    const lim = Math.max(1, Math.min(12, Number(limite) || 4));
+    const [rows] = await pool.execute(
+        `SELECT
+            p.id_producto,
+            p.nombre,
+            p.descripcion,
+            p.tipo,
+            p.precio,
+            p.imagen_url,
+            p.id_emprendimiento,
+            e.nombre AS nombre_emprendimiento,
+            COALESCE(p.id_categoria_publicacion, e.id_categoria_emprendimiento) AS id_categoria,
+            COALESCE(cp.nombre, ce.nombre) AS nombre_categoria,
+            p.fecha_publicacion,
+            p.fecha_creacion
+        FROM productos_servicios p
+        JOIN emprendimientos e
+            ON p.id_emprendimiento = e.id_emprendimiento
+        LEFT JOIN categorias_publicaciones cp
+            ON p.id_categoria_publicacion = cp.id_categoria_publicacion
+        LEFT JOIN categorias_emprendimientos ce
+            ON e.id_categoria_emprendimiento = ce.id_categoria_emprendimiento
+        WHERE p.id_emprendimiento = ?
+          AND p.id_producto <> ?
+          AND p.estado = 'publicado'
+          AND e.estado = 'publicado'
+        ORDER BY COALESCE(p.fecha_publicacion, p.fecha_creacion) DESC, p.id_producto DESC
+        LIMIT ${lim}`,
+        [idEmprendimiento, idProductoExcluir]
+    );
+
+    return rows;
+}
+
 module.exports = {
     crear,
     obtenerPorId,
@@ -298,5 +393,7 @@ module.exports = {
     actualizarPorUsuarioYId,
     retirarPorUsuarioYId,
     listarPublicadas,
+    obtenerPublicadaPorId,
+    listarRelacionadasPublicadas,
 };
 

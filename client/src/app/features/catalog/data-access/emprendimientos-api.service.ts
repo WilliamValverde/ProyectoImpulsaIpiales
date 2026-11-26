@@ -8,6 +8,7 @@ import { EmprendimientoDetalle } from '../models/emprendimiento-detalle.model';
 import {
   FiltrosPublicacionesPublicas,
   PublicacionCatalogo,
+  PublicacionDetallePublica,
   PublicacionPublica,
 } from '../models/publicacion-catalogo.model';
 
@@ -80,6 +81,14 @@ export class EmprendimientosApiService {
       .get<{ data: PublicacionPublica[] }>(
         `${environment.apiUrl}/publicaciones`,
         { params }
+      )
+      .pipe(map((respuesta) => respuesta.data));
+  }
+
+  getPublicacionPublicaById(id: number): Observable<PublicacionDetallePublica> {
+    return this.http
+      .get<{ data: PublicacionDetallePublica }>(
+        `${environment.apiUrl}/publicaciones/${id}`
       )
       .pipe(map((respuesta) => respuesta.data));
   }

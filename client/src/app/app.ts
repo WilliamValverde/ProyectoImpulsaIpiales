@@ -16,6 +16,7 @@ import {
 import { filter, map, startWith } from 'rxjs';
 
 import { AuthService } from './core/auth/auth.service';
+import { ConsultaWhatsappDrawerComponent } from './features/catalog/components/consulta-whatsapp-drawer/consulta-whatsapp-drawer';
 
 @Component({
   imports: [
@@ -23,6 +24,7 @@ import { AuthService } from './core/auth/auth.service';
     RouterLink,
     RouterLinkActive,
     ReactiveFormsModule,
+    ConsultaWhatsappDrawerComponent,
     LucideLayoutDashboard,
     LucideLayoutGrid,
     LucideLogIn,

@@ -4,6 +4,7 @@ import { Router, Routes } from '@angular/router';
 import { HomePageComponent } from './features/home/pages/home-page/home-page';
 import { CatalogoPageComponent } from './features/catalog/pages/catalogo-page/catalogo-page';
 import { EmprendimientoDetallePageComponent } from './features/catalog/pages/emprendimiento-detalle-page/emprendimiento-detalle-page';
+import { ProductoDetallePageComponent } from './features/catalog/pages/producto-detalle-page/producto-detalle-page';
 import { RegistroPageComponent } from './features/auth/pages/registro-page/registro-page';
 import { LoginPageComponent } from './features/auth/pages/login-page/login-page';
 import { PanelPageComponent } from './features/dashboard/pages/panel-page/panel-page';
@@ -19,6 +20,10 @@ export const routes: Routes = [
     {
         path: 'catalogo',
         component: CatalogoPageComponent,
+    },
+    {
+        path: 'catalogo/producto/:id',
+        component: ProductoDetallePageComponent,
     },
     {
         path: 'catalogo/:id',

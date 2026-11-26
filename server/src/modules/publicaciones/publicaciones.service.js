@@ -296,11 +296,47 @@ async function listarPublicacionesPublicas(query = {}) {
     });
 }
 
+/**
+ * Retorna el detalle público de un producto o servicio publicado junto con
+ * la información comercial de su emprendimiento y hasta 4 publicaciones relacionadas.
+ *
+ * @param {number|string} idPublicacion
+ * @returns {Promise<object>}
+ */
+async function obtenerPublicacionPublicaPorId(idPublicacion) {
+    const idNum = Number(idPublicacion);
+    if (!Number.isInteger(idNum) || idNum <= 0) {
+        const error = new Error('El identificador de la publicación no es válido.');
+        error.status = 400;
+        throw error;
+    }
+
+    const publicacion = await publicacionesRepository.obtenerPublicadaPorId(idNum);
+    if (!publicacion) {
+        const error = new Error('La publicación solicitada no existe o no se encuentra publicada.');
+        error.status = 404;
+        throw error;
+    }
+
+    const relacionados = await publicacionesRepository.listarRelacionadasPublicadas(
+        publicacion.id_emprendimiento,
+        idNum,
+        4
+    );
+
+    return {
+        ...publicacion,
+        precio: publicacion.precio !== null ? Number(publicacion.precio) : null,
+        relacionados,
+    };
+}
+
 module.exports = {
     crearPublicacion,
     actualizarPublicacion,
     retirarPublicacion,
     listarMisPublicaciones,
     listarPublicacionesPublicas,
+    obtenerPublicacionPublicaPorId,
 };
 

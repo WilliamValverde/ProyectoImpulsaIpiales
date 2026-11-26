@@ -167,7 +167,7 @@
         <div class="grid-productos">
           @for (pub of publicaciones(); track pub.id_producto) {
             <article class="card-pub">
-              <a [routerLink]="['/catalogo', pub.id_emprendimiento]" class="card-pub-img">
+              <a [routerLink]="['/catalogo/producto', pub.id_producto]" class="card-pub-img">
                 <app-imagen-negocio [url]="pub.imagen_url" [alt]="pub.nombre" [tipo]="pub.tipo" [iconSize]="42" />
                 <div class="badges-top">
                   <span class="badge-tipo" [class.serv]="pub.tipo === 'servicio'">
@@ -183,10 +183,12 @@
                 <a [routerLink]="['/catalogo', pub.id_emprendimiento]" class="biz-ref">
                   {{ pub.nombre_emprendimiento }}
                 </a>
-                <h2 class="pub-nom">{{ pub.nombre }}</h2>
+                <h2 class="pub-nom">
+                  <a [routerLink]="['/catalogo/producto', pub.id_producto]" class="pub-nom-link">{{ pub.nombre }}</a>
+                </h2>
                 <strong class="pub-precio">{{ formatearPrecio(pub.precio) }}</strong>
-                <a [routerLink]="['/catalogo', pub.id_emprendimiento]" class="btn-card">
-                  <span>Ver en el negocio</span>
+                <a [routerLink]="['/catalogo/producto', pub.id_producto]" class="btn-card">
+                  <span>Ver detalle</span>
                   <svg lucideArrowRight [size]="15" aria-hidden="true"></svg>
                 </a>
               </div>

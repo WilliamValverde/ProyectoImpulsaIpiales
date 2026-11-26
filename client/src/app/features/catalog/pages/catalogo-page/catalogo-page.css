@@ -107,6 +107,8 @@
   margin: 0; font-size: 0.96rem; line-height: 1.35;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
+.pub-nom-link { color: inherit; text-decoration: none; }
+.pub-nom-link:hover { color: var(--color-primary); }
 .pub-precio { font-family: var(--font-heading); font-size: 1.12rem; color: var(--color-primary-dark); margin: 0.2rem 0; }
 .card-biz-body h2 { margin: 0; font-size: 1.05rem; }
 .card-biz-body p {
