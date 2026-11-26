@@ -39,9 +39,33 @@ const limitadorVerificarMfa = rateLimit({
     },
 });
 
+const limitadorRecuperacion = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        message:
+            'Demasiadas solicitudes de recuperación. Inténtalo de nuevo en 15 minutos.',
+    },
+});
+
+const limitadorRestablecer = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        message:
+            'Demasiados intentos de restablecimiento. Inténtalo de nuevo en 15 minutos.',
+    },
+});
+
 // Rutas base de autenticación (HU-01 y HU-02)
 router.post('/registro', limitadorRegistro, controller.registrar);
 router.post('/login', limitadorLogin, controller.login);
+router.post('/recuperar-password', limitadorRecuperacion, controller.recuperarPassword);
+router.post('/restablecer-password', limitadorRestablecer, controller.restablecerPassword);
 router.get('/perfil', authenticate, controller.obtenerPerfil);
 router.post('/logout', authenticate, controller.logout);
 

@@ -115,6 +115,24 @@ async function desactivarMfa(req, res, next) {
     }
 }
 
+async function recuperarPassword(req, res, next) {
+    try {
+        const resultado = await authService.solicitarRecuperacionPassword(req.body);
+        res.status(200).json(resultado);
+    } catch (error) {
+        next(error);
+    }
+}
+
+async function restablecerPassword(req, res, next) {
+    try {
+        const resultado = await authService.restablecerPassword(req.body);
+        res.status(200).json(resultado);
+    } catch (error) {
+        next(error);
+    }
+}
+
 module.exports = {
     registrar,
     login,
@@ -124,4 +142,6 @@ module.exports = {
     activarMfa,
     verificarMfa,
     desactivarMfa,
+    recuperarPassword,
+    restablecerPassword,
 };

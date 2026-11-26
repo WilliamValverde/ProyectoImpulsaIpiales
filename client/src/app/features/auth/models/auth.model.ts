@@ -66,3 +66,23 @@ export interface MfaEstadoResponse {
         mfaHabilitado: boolean;
     };
 }
+
+export interface RecuperarPasswordRequest {
+    correo: string;
+}
+
+export interface RecuperarPasswordResponse {
+    message: string;
+    devResetUrl?: string;
+}
+
+export interface RestablecerPasswordRequest {
+    token?: string;
+    correo?: string;
+    codigo2fa?: string;
+    nuevaPassword: string;
+}
+
+export interface RestablecerPasswordResponse {
+    message: string;
+}

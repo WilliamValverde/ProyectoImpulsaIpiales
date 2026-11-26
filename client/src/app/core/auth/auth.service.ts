@@ -11,6 +11,9 @@ import {
     UsuarioAutenticado,
     MfaConfiguracionResponse,
     MfaEstadoResponse,
+    RecuperarPasswordResponse,
+    RestablecerPasswordRequest,
+    RestablecerPasswordResponse,
 } from '../../features/auth/models/auth.model';
 
 const TOKEN_KEY = 'impulsa_token';
@@ -108,6 +111,14 @@ export class AuthService {
                 }
             })
         );
+    }
+
+    solicitarRecuperacionPassword(correo: string): Observable<RecuperarPasswordResponse> {
+        return this.authApi.recuperarPassword({ correo });
+    }
+
+    restablecerPassword(datos: RestablecerPasswordRequest): Observable<RestablecerPasswordResponse> {
+        return this.authApi.restablecerPassword(datos);
     }
 
     logout(): Observable<LogoutResponse> {

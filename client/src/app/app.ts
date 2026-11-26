@@ -59,7 +59,13 @@ export class App {
   // Las vistas de autenticación y el dashboard del panel usan sus propios layouts dedicados
   readonly mostrarNavbar = computed(() => {
     const rutaBase = this.urlActual().split('?')[0].split('#')[0];
-    return rutaBase !== '/login' && rutaBase !== '/registro' && rutaBase !== '/panel';
+    return (
+      rutaBase !== '/login' &&
+      rutaBase !== '/registro' &&
+      rutaBase !== '/recuperar-password' &&
+      rutaBase !== '/restablecer-password' &&
+      rutaBase !== '/panel'
+    );
   });
 
   buscarEnCatalogo(): void {

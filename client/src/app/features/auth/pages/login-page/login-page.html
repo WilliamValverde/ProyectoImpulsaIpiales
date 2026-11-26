@@ -68,7 +68,12 @@
                     </div>
 
                     <div class="campo">
-                        <label for="password">Contraseña</label>
+                        <div class="campo-label-row">
+                            <label for="password">Contraseña</label>
+                            <a routerLink="/recuperar-password" class="enlace-olvide">
+                                ¿Olvidaste tu contraseña?
+                            </a>
+                        </div>
                         <div class="input-con-icono">
                             <span class="input-icono-izq" aria-hidden="true">
                                 <svg lucideLock [size]="18"></svg>
