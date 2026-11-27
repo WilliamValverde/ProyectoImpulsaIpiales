@@ -199,15 +199,17 @@
         <div class="grid-negocios">
           @for (emp of emprendimientos(); track emp.id) {
             <article class="card-biz">
-              <div class="card-biz-img">
-                <app-imagen-negocio [url]="emp.imagen_url" [alt]="emp.nombre" tipo="negocio" [iconSize]="44" />
+              <a [routerLink]="['/catalogo', emp.id]" class="card-biz-img" [attr.aria-label]="'Ver perfil de ' + emp.nombre">
+                <app-imagen-negocio [url]="emp.imagen_url" [alt]="emp.nombre" tipo="negocio" ajuste="contain" [iconSize]="44" />
                 @if (emp.categoria) {
                   <span class="badge-cat badge-float">{{ emp.categoria }}</span>
                 }
-              </div>
+              </a>
 
               <div class="card-biz-body">
-                <h2>{{ emp.nombre }}</h2>
+                <h2>
+                  <a [routerLink]="['/catalogo', emp.id]" class="pub-nom-link">{{ emp.nombre }}</a>
+                </h2>
                 <p>{{ emp.descripcion || 'Negocio local verificado en Impulsa Ipiales.' }}</p>
                 <a [routerLink]="['/catalogo', emp.id]" class="btn-card">
                   <span>Explorar catálogo</span>

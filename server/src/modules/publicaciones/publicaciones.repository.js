@@ -2,6 +2,44 @@
 
 const pool = require('../../database/pool');
 
+let promesaTablaImagenes = null;
+
+async function asegurarTablaProductoImagenes() {
+    if (!promesaTablaImagenes) {
+        promesaTablaImagenes = pool
+            .execute(
+                `CREATE TABLE IF NOT EXISTS producto_imagenes (
+                    id_imagen BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                    id_producto BIGINT UNSIGNED NOT NULL,
+                    url_imagen VARCHAR(500) NOT NULL,
+                    orden TINYINT UNSIGNED NOT NULL DEFAULT 1,
+                    fecha_creacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (id_imagen),
+                    INDEX idx_producto_imagenes_producto_orden (id_producto, orden),
+                    CONSTRAINT fk_producto_imagenes_producto
+                        FOREIGN KEY (id_producto) REFERENCES productos_servicios (id_producto)
+                        ON DELETE CASCADE
+                ) ENGINE=InnoDB`
+            )
+            .catch((error) => {
+                promesaTablaImagenes = null;
+                if (
+                    error &&
+                    (error.code === 'ER_TABLEACCESS_DENIED_ERROR' ||
+                        error.code === 'ER_DBACCESS_DENIED_ERROR')
+                ) {
+                    return;
+                }
+                throw error;
+            });
+    }
+
+    await promesaTablaImagenes;
+}
+
+// Asegura la tabla de galería de forma segura al cargar el módulo.
+asegurarTablaProductoImagenes().catch(() => {});
+
 /**
  * Inserta una nueva publicación (producto o servicio) para el emprendimiento indicado.
  * El estado se fuerza siempre a 'pendiente_revision' para moderación (HU-05).
@@ -153,7 +191,12 @@ async function actualizarPorUsuarioYId(idUsuario, idProducto, datos) {
         precio = null,
         id_categoria_publicacion = null,
         imagen_url = null,
+        actualizarImagen = false,
     } = datos;
+
+    const expresionImagen = actualizarImagen
+        ? 'p.imagen_url = ?,'
+        : 'p.imagen_url = COALESCE(?, p.imagen_url),';
 
     const [result] = await pool.execute(
         `UPDATE productos_servicios p
@@ -164,13 +207,88 @@ async function actualizarPorUsuarioYId(idUsuario, idProducto, datos) {
              p.descripcion              = ?,
              p.precio                   = ?,
              p.id_categoria_publicacion = ?,
-             p.imagen_url               = COALESCE(?, p.imagen_url),
+             ${expresionImagen}
              p.estado                   = 'pendiente_revision'
          WHERE p.id_producto = ? AND e.id_usuario = ?`,
         [tipo, nombre, descripcion, precio, id_categoria_publicacion, imagen_url, idProducto, idUsuario]
     );
 
     return result.affectedRows;
+}
+
+async function actualizarImagenPortada(idProducto, imagenUrl) {
+    await pool.execute(
+        `UPDATE productos_servicios
+         SET imagen_url = ?
+         WHERE id_producto = ?`,
+        [imagenUrl, idProducto]
+    );
+}
+
+async function listarImagenesPorProducto(idProducto) {
+    await asegurarTablaProductoImagenes();
+    const [rows] = await pool.execute(
+        `SELECT id_imagen, id_producto, url_imagen, orden
+         FROM producto_imagenes
+         WHERE id_producto = ?
+         ORDER BY orden ASC, id_imagen ASC`,
+        [idProducto]
+    );
+    return rows.map((r) => ({
+        id_imagen: r.id_imagen,
+        url_imagen: r.url_imagen,
+        orden: Number(r.orden),
+    }));
+}
+
+async function listarImagenesPorProductos(idsProductos) {
+    const mapa = new Map();
+    if (!Array.isArray(idsProductos) || idsProductos.length === 0) {
+        return mapa;
+    }
+
+    await asegurarTablaProductoImagenes();
+    const placeholders = idsProductos.map(() => '?').join(', ');
+    const [rows] = await pool.execute(
+        `SELECT id_imagen, id_producto, url_imagen, orden
+         FROM producto_imagenes
+         WHERE id_producto IN (${placeholders})
+         ORDER BY id_producto ASC, orden ASC, id_imagen ASC`,
+        idsProductos
+    );
+
+    for (const r of rows) {
+        if (!mapa.has(r.id_producto)) {
+            mapa.set(r.id_producto, []);
+        }
+        mapa.get(r.id_producto).push({
+            id_imagen: r.id_imagen,
+            url_imagen: r.url_imagen,
+            orden: Number(r.orden),
+        });
+    }
+
+    return mapa;
+}
+
+async function reemplazarImagenesProducto(idProducto, urlsOrdenadas) {
+    await asegurarTablaProductoImagenes();
+    await pool.execute(
+        `DELETE FROM producto_imagenes WHERE id_producto = ?`,
+        [idProducto]
+    );
+
+    if (Array.isArray(urlsOrdenadas) && urlsOrdenadas.length > 0) {
+        for (let i = 0; i < urlsOrdenadas.length; i += 1) {
+            await pool.execute(
+                `INSERT INTO producto_imagenes (id_producto, url_imagen, orden)
+                 VALUES (?, ?, ?)`,
+                [idProducto, urlsOrdenadas[i], i + 1]
+            );
+        }
+    }
+
+    return listarImagenesPorProducto(idProducto);
 }
 
 /**
@@ -385,12 +503,17 @@ async function listarRelacionadasPublicadas(idEmprendimiento, idProductoExcluir,
 }
 
 module.exports = {
+    asegurarTablaProductoImagenes,
     crear,
     obtenerPorId,
     obtenerPorIdYUsuario,
     listarPorEmprendimiento,
     obtenerPorEmprendimiento: listarPorEmprendimiento,
     actualizarPorUsuarioYId,
+    actualizarImagenPortada,
+    listarImagenesPorProducto,
+    listarImagenesPorProductos,
+    reemplazarImagenesProducto,
     retirarPorUsuarioYId,
     listarPublicadas,
     obtenerPublicadaPorId,

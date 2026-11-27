@@ -1,3 +1,9 @@
+export interface ImagenPublicacion {
+    id_imagen: number;
+    url_imagen: string;
+    orden: number;
+}
+
 export interface Publicacion {
     id_producto: number;
     id_emprendimiento: number;
@@ -7,6 +13,7 @@ export interface Publicacion {
     descripcion: string | null;
     precio: number | null;
     imagen_url: string | null;
+    imagenes?: ImagenPublicacion[];
     estado: 'borrador' | 'pendiente_revision' | 'publicado' | 'rechazado' | 'oculto' | 'retirado';
     fecha_publicacion: string | null;
     fecha_creacion: string;

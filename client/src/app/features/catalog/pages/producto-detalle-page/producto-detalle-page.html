@@ -35,38 +35,44 @@
         <!-- Columna Izquierda: Vitrina Visual -->
         <div class="gallery-col">
           <div class="thumbs-rail" role="tablist" aria-label="Miniaturas de imagen">
-            <button
-              type="button"
-              role="tab"
-              class="thumb-btn"
-              [class.activa]="imagenActiva() === 'producto'"
-              [attr.aria-selected]="imagenActiva() === 'producto'"
-              (click)="seleccionarImagen('producto')"
-            >
-              <div class="thumb-img">
-                <app-imagen-negocio
-                  [url]="prod.imagen_url"
-                  [alt]="prod.nombre"
-                  [tipo]="prod.tipo"
-                  [iconSize]="22"
-                />
-              </div>
-              <span class="thumb-lbl">{{ prod.tipo === 'servicio' ? 'Servicio' : 'Producto' }}</span>
-            </button>
+            @for (img of galeriaProducto(); track $index) {
+              <button
+                type="button"
+                role="tab"
+                class="thumb-btn"
+                [class.activa]="vistaActiva() === $index"
+                [attr.aria-selected]="vistaActiva() === $index"
+                (click)="seleccionarVista($index)"
+              >
+                <div class="thumb-img">
+                  <app-imagen-negocio
+                    [url]="img.url_imagen || null"
+                    [alt]="prod.nombre + ' - Foto ' + ($index + 1)"
+                    [tipo]="prod.tipo"
+                    ajuste="contain"
+                    [iconSize]="22"
+                  />
+                </div>
+                <span class="thumb-lbl">
+                  {{ $index === 0 ? (prod.tipo === 'servicio' ? 'Servicio' : 'Portada') : ('Foto ' + ($index + 1)) }}
+                </span>
+              </button>
+            }
 
             <button
               type="button"
               role="tab"
               class="thumb-btn"
-              [class.activa]="imagenActiva() === 'negocio'"
-              [attr.aria-selected]="imagenActiva() === 'negocio'"
-              (click)="seleccionarImagen('negocio')"
+              [class.activa]="vistaActiva() === 'negocio'"
+              [attr.aria-selected]="vistaActiva() === 'negocio'"
+              (click)="seleccionarVista('negocio')"
             >
               <div class="thumb-img">
                 <app-imagen-negocio
                   [url]="prod.imagen_emprendimiento"
                   [alt]="prod.nombre_emprendimiento"
                   tipo="negocio"
+                  ajuste="contain"
                   [iconSize]="22"
                 />
               </div>
@@ -75,23 +81,25 @@
           </div>
 
           <div class="main-stage">
-            @if (imagenActiva() === 'producto') {
-              <app-imagen-negocio
-                [url]="prod.imagen_url"
-                [alt]="prod.nombre"
-                [tipo]="prod.tipo"
-                [iconSize]="56"
-              />
-            } @else {
+            @if (vistaActiva() === 'negocio') {
               <app-imagen-negocio
                 [url]="prod.imagen_emprendimiento"
                 [alt]="prod.nombre_emprendimiento"
                 tipo="negocio"
+                ajuste="contain"
+                [iconSize]="56"
+              />
+            } @else {
+              <app-imagen-negocio
+                [url]="imagenProductoActivaUrl()"
+                [alt]="prod.nombre"
+                [tipo]="prod.tipo"
+                ajuste="contain"
                 [iconSize]="56"
               />
             }
             <span class="stage-badge" [class.serv]="prod.tipo === 'servicio'">
-              {{ imagenActiva() === 'negocio' ? 'Negocio local' : (prod.tipo === 'servicio' ? 'Servicio' : 'Producto') }}
+              {{ vistaActiva() === 'negocio' ? 'Negocio local' : (prod.tipo === 'servicio' ? 'Servicio' : 'Producto') }}
             </span>
           </div>
         </div>

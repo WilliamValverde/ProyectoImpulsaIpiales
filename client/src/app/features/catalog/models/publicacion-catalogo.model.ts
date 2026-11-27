@@ -40,6 +40,12 @@ export interface FiltrosPublicacionesPublicas {
   orden?: OrdenCatalogo;
 }
 
+export interface ImagenPublicacionPublica {
+  id_imagen: number;
+  url_imagen: string;
+  orden: number;
+}
+
 export interface PublicacionDetallePublica {
   id_producto: number;
   id_emprendimiento: number;
@@ -49,6 +55,7 @@ export interface PublicacionDetallePublica {
   descripcion: string | null;
   precio: number | null;
   imagen_url: string | null;
+  imagenes?: ImagenPublicacionPublica[];
   estado: string;
   fecha_publicacion?: string | null;
   fecha_creacion?: string;

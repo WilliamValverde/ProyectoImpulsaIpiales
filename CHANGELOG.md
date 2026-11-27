@@ -4,6 +4,23 @@ Todos los cambios relevantes del proyecto **Impulsa Ipiales** se documentan en e
 
 ---
 
+## [2.2.0] — 2026-11-27
+
+### Agregado
+- **Galería multi-imagen por publicación (hasta 4 fotos):**
+  - Migración [database/migrations/003_producto_imagenes.sql](database/migrations/003_producto_imagenes.sql) y creación automática idempotente de la tabla `producto_imagenes` (`id_imagen`, `id_producto`, `url_imagen`, `orden`, `fecha_creacion`, `FK ON DELETE CASCADE`), sincronizando siempre la portada (`orden = 1`) con `productos_servicios.imagen_url` para mantener compatibilidad retroactiva total.
+  - Endpoints `POST /api/v1/publicaciones` y `PUT /api/v1/publicaciones/:id` actualizados con `multer` multi-archivo (`imagenes`, hasta 4 archivos; compatible con el campo legado `imagen`), soporte para conservar/eliminar imágenes existentes (`imagenes_conservadas`) y respuesta enriquecida con `imagenes[]` tanto en `GET /api/v1/publicaciones/:id` como en `GET /api/v1/publicaciones/mis-publicaciones`.
+  - Selector de galería en `/panel` (*Mi Catálogo*) con grilla de 1 a 4 vistas previas, badge **"Portada"** en la primera imagen, eliminación individual antes de guardar y contador *"X / 4 imágenes"*.
+- **Almacenamiento jerárquico en servidor (`server/uploads/`):**
+  - Helper `slugifySegment(texto)` y organización automática en `server/uploads/emp_<id>-<slug>/negocio/` para emprendimientos y `server/uploads/emp_<id>-<slug>/publicaciones/prod_<id>-<slug>/` para publicaciones, con creación recursiva de directorios, limpieza automática de archivos huérfanos al actualizar o eliminar, y soporte retroactivo para imágenes existentes en la raíz `/uploads/`.
+
+### Mejorado
+- **Visor e-commerce responsivo y encuadre sin recortes:**
+  - Miniaturas verticales en `/catalogo/producto/:id` mostrando todas las imágenes de la galería del producto (1 a 4) seguidas de la miniatura del negocio.
+  - Encuadre completo con `object-fit: contain` y `padding` limpio en `ImagenNegocioComponent` (por defecto para productos y servicios, conservando `object-fit: cover` en fachadas de emprendimientos), visor principal (`padding: 1rem`, fondo `#FFFFFF`), miniaturas (`padding: 0.25rem`, `#F8FAFC`) y tarjetas de producto en Home y Catálogo (`height: 200px`, zoom sutil `scale(1.03)` al pasar el cursor).
+
+---
+
 ## [2.1.0] — 2026-11-26
 
 ### Agregado

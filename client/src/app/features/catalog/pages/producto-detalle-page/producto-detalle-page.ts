@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -66,9 +66,32 @@ export class ProductoDetallePageComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly idParam = signal<number | null>(null);
 
-  readonly imagenActiva = signal<'producto' | 'negocio'>('producto');
+  readonly vistaActiva = signal<number | 'negocio'>(0);
   readonly agregadoReciente = signal<boolean>(false);
   readonly modalReporteAbierto = signal<boolean>(false);
+
+  readonly galeriaProducto = computed(() => {
+    const prod = this.producto();
+    if (!prod) return [];
+    if (prod.imagenes && prod.imagenes.length > 0) {
+      return prod.imagenes;
+    }
+    return [
+      {
+        id_imagen: 0,
+        url_imagen: prod.imagen_url || '',
+        orden: 1,
+      },
+    ];
+  });
+
+  readonly imagenProductoActivaUrl = computed(() => {
+    const vista = this.vistaActiva();
+    if (vista === 'negocio') return null;
+    const galeria = this.galeriaProducto();
+    const seleccionada = galeria[vista] ?? galeria[0];
+    return seleccionada?.url_imagen || null;
+  });
 
   private timerAgregado: ReturnType<typeof setTimeout> | null = null;
 
@@ -95,7 +118,7 @@ export class ProductoDetallePageComponent implements OnInit {
         }
 
         this.idParam.set(id);
-        this.imagenActiva.set('producto');
+        this.vistaActiva.set(0);
         this.agregadoReciente.set(false);
         this.cargarProducto(id);
       });
@@ -145,8 +168,8 @@ export class ProductoDetallePageComponent implements OnInit {
     }
   }
 
-  seleccionarImagen(vista: 'producto' | 'negocio'): void {
-    this.imagenActiva.set(vista);
+  seleccionarVista(vista: number | 'negocio'): void {
+    this.vistaActiva.set(vista);
   }
 
   contactoWhatsApp(prod: PublicacionDetallePublica): string | null {

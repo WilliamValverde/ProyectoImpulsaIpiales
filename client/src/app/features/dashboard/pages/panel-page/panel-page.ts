@@ -56,9 +56,16 @@ import { Categoria } from '../../../catalog/models/categoria.model';
 import { EstadisticasService } from '../../../estadisticas/data-access/estadisticas.service';
 import { EstadisticasMiNegocio } from '../../../estadisticas/models/estadisticas.model';
 import { ImagenNegocioComponent } from '../../../../shared/ui/imagen-negocio/imagen-negocio';
-import { validarImagen } from '../../../../shared/utils/form-data';
+import { MAX_IMAGENES_PUBLICACION, validarImagen } from '../../../../shared/utils/form-data';
 import { BandejaModeracionPageComponent } from '../../../moderacion/pages/bandeja-moderacion-page/bandeja-moderacion-page';
 import { ModeracionResumen, ModeracionService } from '../../../moderacion/moderacion.service';
+
+interface SlotImagenPublicacion {
+    id: string;
+    url: string;
+    existente: boolean;
+    archivo?: File;
+}
 
 function precioValidoValidator(control: AbstractControl): ValidationErrors | null {
     if (control.value === null || control.value === undefined || control.value === '') {
@@ -257,14 +264,11 @@ export class PanelPageComponent implements OnInit {
         () => this.imagenEmprendimientoBlob() ?? this.imagenEmprendimientoActual()
     );
 
-    // Imagen de la publicación (producto/servicio)
-    readonly imagenPublicacionArchivo = signal<File | null>(null);
-    private readonly imagenPublicacionBlob = signal<string | null>(null);
-    readonly imagenPublicacionActual = signal<string | null>(null);
+    // Galería de la publicación (hasta 4 imágenes: existentes + nuevas)
+    readonly maxImagenesPublicacion = MAX_IMAGENES_PUBLICACION;
+    readonly galeriaPublicacion = signal<SlotImagenPublicacion[]>([]);
     readonly errorImagenPublicacion = signal<string | null>(null);
-    readonly previewImagenPublicacion = computed(
-        () => this.imagenPublicacionBlob() ?? this.imagenPublicacionActual()
-    );
+    private contadorSlotGaleria = 0;
 
     // Estados para HU-18: Tablero de estadísticas del emprendedor
     readonly cargandoEstadisticas = signal(false);
@@ -349,7 +353,7 @@ export class PanelPageComponent implements OnInit {
     constructor() {
         this.destroyRef.onDestroy(() => {
             this.revocarUrl(this.imagenEmprendimientoBlob());
-            this.revocarUrl(this.imagenPublicacionBlob());
+            this.revocarBlobsGaleriaPublicacion();
         });
     }
 
@@ -504,34 +508,77 @@ export class PanelPageComponent implements OnInit {
         this.errorImagenEmprendimiento.set(null);
     }
 
-    onImagenPublicacionChange(event: Event): void {
+    onImagenesPublicacionChange(event: Event): void {
         const input = event.target as HTMLInputElement;
-        const archivo = input.files?.[0] ?? null;
-
-        this.revocarUrl(this.imagenPublicacionBlob());
-        this.imagenPublicacionBlob.set(null);
-        this.imagenPublicacionArchivo.set(null);
+        const archivos = Array.from(input.files ?? []);
+        input.value = '';
         this.errorImagenPublicacion.set(null);
 
-        if (!archivo) return;
+        if (archivos.length === 0) return;
 
-        const error = validarImagen(archivo);
-        if (error) {
-            input.value = '';
-            this.errorImagenPublicacion.set(error);
+        const actuales = this.galeriaPublicacion();
+        const disponibles = this.maxImagenesPublicacion - actuales.length;
+
+        if (disponibles <= 0) {
+            this.errorImagenPublicacion.set(
+                `Ya alcanzaste el máximo de ${this.maxImagenesPublicacion} imágenes por publicación.`
+            );
             return;
         }
 
-        this.imagenPublicacionArchivo.set(archivo);
-        this.imagenPublicacionBlob.set(URL.createObjectURL(archivo));
+        const nuevosSlots: SlotImagenPublicacion[] = [];
+        let primerError: string | null = null;
+
+        for (const archivo of archivos) {
+            if (nuevosSlots.length >= disponibles) {
+                primerError = `Solo puedes subir hasta ${this.maxImagenesPublicacion} imágenes en total por publicación.`;
+                break;
+            }
+            const err = validarImagen(archivo);
+            if (err) {
+                primerError = err;
+                continue;
+            }
+            this.contadorSlotGaleria += 1;
+            nuevosSlots.push({
+                id: `new_${this.contadorSlotGaleria}`,
+                url: URL.createObjectURL(archivo),
+                existente: false,
+                archivo,
+            });
+        }
+
+        if (nuevosSlots.length > 0) {
+            this.galeriaPublicacion.set([...actuales, ...nuevosSlots]);
+        }
+        if (primerError) {
+            this.errorImagenPublicacion.set(primerError);
+        }
     }
 
-    limpiarImagenPublicacion(input?: HTMLInputElement): void {
-        if (input) input.value = '';
-        this.revocarUrl(this.imagenPublicacionBlob());
-        this.imagenPublicacionBlob.set(null);
-        this.imagenPublicacionArchivo.set(null);
+    quitarSlotPublicacion(slotId: string): void {
         this.errorImagenPublicacion.set(null);
+        const actual = this.galeriaPublicacion();
+        const objetivo = actual.find((s) => s.id === slotId);
+        if (objetivo && !objetivo.existente) {
+            this.revocarUrl(objetivo.url);
+        }
+        this.galeriaPublicacion.set(actual.filter((s) => s.id !== slotId));
+    }
+
+    limpiarGaleriaPublicacion(input?: HTMLInputElement): void {
+        if (input) input.value = '';
+        this.revocarBlobsGaleriaPublicacion();
+        this.galeriaPublicacion.set([]);
+        this.errorImagenPublicacion.set(null);
+    }
+
+    private revocarBlobsGaleriaPublicacion(): void {
+        for (const slot of this.galeriaPublicacion()) {
+            if (!slot.existente) {
+                this.revocarUrl(slot.url);
+            }
+        }
     }
 
     iniciarEdicion(): void {        const emp = this.emprendimiento();
@@ -706,8 +753,7 @@ export class PanelPageComponent implements OnInit {
         });
         this.formPublicacion.markAsPristine();
         this.formPublicacion.markAsUntouched();
-        this.limpiarImagenPublicacion();
-        this.imagenPublicacionActual.set(null);
+        this.limpiarGaleriaPublicacion();
         this.cargarCategoriasPublicaciones();
         this.mostrarFormPublicacion.set(true);
     }
@@ -719,8 +765,27 @@ export class PanelPageComponent implements OnInit {
         this.mostrarFormPublicacion.set(true);
         this.errorPublicacion.set(null);
         this.mensajeExitoPublicacion.set(null);
-        this.limpiarImagenPublicacion();
-        this.imagenPublicacionActual.set(pub.imagen_url ?? null);
+        this.limpiarGaleriaPublicacion();
+
+        const existentes: SlotImagenPublicacion[] = [];
+        if (pub.imagenes && pub.imagenes.length > 0) {
+            for (const img of pub.imagenes.slice(0, this.maxImagenesPublicacion)) {
+                this.contadorSlotGaleria += 1;
+                existentes.push({
+                    id: `ext_${img.id_imagen}_${this.contadorSlotGaleria}`,
+                    url: img.url_imagen,
+                    existente: true,
+                });
+            }
+        } else if (pub.imagen_url) {
+            this.contadorSlotGaleria += 1;
+            existentes.push({
+                id: `ext_legacy_${this.contadorSlotGaleria}`,
+                url: pub.imagen_url,
+                existente: true,
+            });
+        }
+        this.galeriaPublicacion.set(existentes);
 
         const precioFormateado = pub.precio !== null && pub.precio !== undefined
             ? Number(pub.precio).toLocaleString('es-CO')
@@ -749,8 +814,7 @@ export class PanelPageComponent implements OnInit {
             id_categoria_publicacion: null,
         });
         this.errorPublicacion.set(null);
-        this.limpiarImagenPublicacion();
-        this.imagenPublicacionActual.set(null);
+        this.limpiarGaleriaPublicacion();
     }
 
     guardarPublicacion(): void {
@@ -779,6 +843,11 @@ export class PanelPageComponent implements OnInit {
                 : null,
         };
 
+        const slots = this.galeriaPublicacion();
+        const archivosNuevos = slots
+            .filter((s): s is SlotImagenPublicacion & { archivo: File } => !s.existente && !!s.archivo)
+            .map((s) => s.archivo);
+
         if (this.modoEdicionPublicacion()) {
             const idPub = this.idPublicacionSeleccionada();
             if (!idPub) {
@@ -786,22 +855,26 @@ export class PanelPageComponent implements OnInit {
                 return;
             }
 
-            this.publicacionesService.actualizar(idPub, payload, this.imagenPublicacionArchivo()).subscribe({
-                next: () => {
-                    this.guardandoPublicacion.set(false);
-                    this.mensajeExitoPublicacion.set('Publicación actualizada y enviada a revisión.');
-                    this.cancelarFormPublicacion();
-                    this.cargarPublicaciones();
-                },
-                error: (err: HttpErrorResponse) => {
-                    this.guardandoPublicacion.set(false);
-                    this.errorPublicacion.set(
-                        err.error?.message ?? 'No fue posible actualizar la publicación. Intente de nuevo.'
-                    );
-                },
-            });
+            const urlsConservadas = slots.filter((s) => s.existente).map((s) => s.url);
+
+            this.publicacionesService
+                .actualizar(idPub, payload, archivosNuevos, urlsConservadas)
+                .subscribe({
+                    next: () => {
+                        this.guardandoPublicacion.set(false);
+                        this.mensajeExitoPublicacion.set('Publicación actualizada y enviada a revisión.');
+                        this.cancelarFormPublicacion();
+                        this.cargarPublicaciones();
+                    },
+                    error: (err: HttpErrorResponse) => {
+                        this.guardandoPublicacion.set(false);
+                        this.errorPublicacion.set(
+                            err.error?.message ?? 'No fue posible actualizar la publicación. Intente de nuevo.'
+                        );
+                    },
+                });
         } else {
-            this.publicacionesService.crear(payload, this.imagenPublicacionArchivo()).subscribe({
+            this.publicacionesService.crear(payload, archivosNuevos).subscribe({
                 next: () => {
                     this.guardandoPublicacion.set(false);
                     this.mensajeExitoPublicacion.set('La publicación ha sido enviada a revisión.');

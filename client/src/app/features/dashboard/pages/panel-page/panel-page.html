@@ -823,28 +823,38 @@
                         </div>
 
                         <div class="campo">
-                            <label for="pubImagen">Imagen del producto o servicio (opcional)</label>
-                            <div class="img-subida">
-                                <div class="img-preview">
-                                    <app-imagen-negocio [url]="previewImagenPublicacion()"
-                                        alt="Vista previa de la imagen de la publicación"
+                            <div class="gal-head">
+                                <label for="pubImagenes">Galería de imágenes (hasta 4, opcional)</label>
+                                <span class="gal-cnt">{{ galeriaPublicacion().length }} / {{ maxImagenesPublicacion }} imágenes</span>
+                            </div>
+
+                            <div class="gal-grid">
+                                @for (slot of galeriaPublicacion(); track slot.id; let idx = $index) {
+                                <div class="gal-slot">
+                                    <app-imagen-negocio [url]="slot.url"
+                                        [alt]="'Imagen ' + (idx + 1) + ' de la publicación'"
                                         [tipo]="formPublicacion.controls.tipo.value === 'servicio' ? 'servicio' : 'producto'"
-                                        [iconSize]="36" />
-                                </div>
-                                <div class="img-ctrl">
-                                    <input #inputImgPub id="pubImagen" type="file" accept="image/jpeg,image/png,image/webp"
-                                        (change)="onImagenPublicacionChange($event)" />
-                                    <small class="ayuda-img">JPG, PNG o WEBP. Tamaño máximo: 3 MB.@if (modoEdicionPublicacion() && !imagenPublicacionArchivo() && imagenPublicacionActual()) { Si no eliges otra, se conserva la imagen actual.}</small>
-                                    @if (errorImagenPublicacion()) {
-                                    <small class="err-txt" role="alert">{{ errorImagenPublicacion() }}</small>
+                                        [iconSize]="28" />
+                                    @if (idx === 0) {
+                                    <span class="gal-portada">Portada</span>
                                     }
-                                    @if (imagenPublicacionArchivo()) {
-                                    <button type="button" class="btn-quitar-img"
-                                        (click)="limpiarImagenPublicacion(inputImgPub)">
-                                        Quitar imagen seleccionada
+                                    <button type="button" class="gal-del" (click)="quitarSlotPublicacion(slot.id)"
+                                        [attr.aria-label]="'Quitar imagen ' + (idx + 1)" title="Quitar imagen">
+                                        <svg lucideX [size]="14" aria-hidden="true"></svg>
                                     </button>
-                                    }
                                 </div>
+                                }
+                            </div>
+
+                            <div class="img-ctrl">
+                                <input #inputImgPub id="pubImagenes" type="file" multiple
+                                    accept="image/jpeg,image/png,image/webp"
+                                    [disabled]="galeriaPublicacion().length >= maxImagenesPublicacion"
+                                    (change)="onImagenesPublicacionChange($event)" />
+                                <small class="ayuda-img">JPG, PNG o WEBP (máx. 3 MB por foto). La primera imagen será la portada en el catálogo.</small>
+                                @if (errorImagenPublicacion()) {
+                                <small class="err-txt" role="alert">{{ errorImagenPublicacion() }}</small>
+                                }
                             </div>
                         </div>
 
