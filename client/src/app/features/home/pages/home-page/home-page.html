@@ -183,14 +183,16 @@
         <div class="biz-grid">
           @for (emp of destacados(); track emp.id) {
             <article class="biz-card">
-              <div class="biz-img">
-                <app-imagen-negocio [url]="emp.imagen_url" [alt]="'Imagen de ' + emp.nombre" tipo="negocio" [iconSize]="42" />
-              </div>
+              <a [routerLink]="['/catalogo', emp.id]" class="biz-img" [attr.aria-label]="'Ver perfil de ' + emp.nombre">
+                <app-imagen-negocio [url]="emp.imagen_url" [alt]="'Imagen de ' + emp.nombre" tipo="negocio" ajuste="contain" [iconSize]="42" />
+              </a>
               <div class="biz-body">
                 @if (emp.categoria) {
                   <span class="biz-cat">{{ emp.categoria }}</span>
                 }
-                <h3>{{ emp.nombre }}</h3>
+                <h3>
+                  <a [routerLink]="['/catalogo', emp.id]" class="biz-tit-link">{{ emp.nombre }}</a>
+                </h3>
                 <p>{{ resumir(emp.descripcion) }}</p>
                 <a [routerLink]="['/catalogo', emp.id]" class="biz-link">
                   <span>Visitar vitrina</span>

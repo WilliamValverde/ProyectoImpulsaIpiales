@@ -34,7 +34,7 @@ Plataforma web publicitaria estilo vitrina digital y marketplace local para fort
   - **Políticas de Publicación** (puerta bloqueante hasta aceptar términos vigentes, `HU-14`).
   - **Resumen general** con progreso del perfil comercial.
   - **Mi Emprendimiento** (registro, edición y carga de imagen, `HU-03`, `HU-04`).
-  - **Mi Catálogo** (crear, editar, subir fotografía y retirar publicaciones con soft delete, `HU-05`, `HU-06`, `HU-07`).
+  - **Mi Catálogo** (crear, editar, gestionar galería de hasta 4 fotografías con portada y retirar publicaciones con soft delete, `HU-05`, `HU-06`, `HU-07`).
   - **Estadísticas** (métricas de visualizaciones deduplicadas del perfil y por oferta, `HU-18`).
   - **Seguridad y Cuenta** (activación y desactivación de 2FA TOTP, `HU-13`).
 
@@ -72,19 +72,31 @@ IMPULSA_IPIALES/
 │   │   ├── routes/                         # Enrutador raíz /api/v1
 │   │   └── modules/                        # auth, categorias, politicas, emprendimientos,
 │   │                                       # publicaciones, reportes, moderacion, estadisticas
-│   ├── uploads/                            # Imágenes locales servidas en /uploads
+│   ├── uploads/                            # Almacenamiento multimedia organizado por negocio y producto
+│   │   └── emp_<id>-<slug>/
+│   │       ├── negocio/                    # Fotografía del emprendimiento
+│   │       └── publicaciones/
+│   │           └── prod_<id>-<slug>/       # Galería de hasta 4 imágenes por publicación
 │   ├── .env.example                        # Plantilla de variables de entorno
 │   └── package.json
 ├── database/
 │   ├── 00_create_database.sql
 │   ├── migrations/
 │   │   ├── 001_initial_schema.sql
-│   │   └── 002_tokens_recuperacion.sql
+│   │   ├── 002_tokens_recuperacion.sql
+│   │   └── 003_producto_imagenes.sql
 │   └── seeds.sql
 ├── docs/                                   # Arquitectura, requisitos, HU, modelo de datos y pruebas
-├── CHANGELOG.md                            # Historial de versiones (2.0.0-ui, 2.1.0)
+├── CHANGELOG.md                            # Historial de versiones (2.0.0-ui, 2.1.0, 2.2.0)
 └── README.md
 ```
+
+---
+
+## Gestión Multimedia y Galería (`producto_imagenes`)
+
+- **Entidad `producto_imagenes` (`database/migrations/003_producto_imagenes.sql`):** Almacena hasta **4 imágenes ordenadas** (`id_imagen`, `id_producto`, `url_imagen`, `orden`, `fecha_creacion`) vinculadas por `FOREIGN KEY` con `ON DELETE CASCADE` a `productos_servicios`. La primera imagen (`orden = 1`) se sincroniza siempre con `productos_servicios.imagen_url` como portada para mantener compatibilidad en Home, Catálogo y Moderación.
+- **Flujo de carga y limpieza:** `server/src/middlewares/upload-imagen.js` valida MIME (`image/jpeg`, `image/png`, `image/webp`), firma binaria (*magic bytes*) y peso máximo (3 MB por archivo). Los archivos se almacenan en `server/uploads/emp_<id>-<slug>/negocio/` o `server/uploads/emp_<id>-<slug>/publicaciones/prod_<id>-<slug>/` (creados recursivamente) y se sirven estáticamente desde `/uploads` (conservando compatibilidad con archivos previos en la raíz). Al editar una publicación con `imagenes_conservadas`, el backend elimina del disco los archivos antiguos que dejan de estar referenciados.
 
 ---
 
@@ -129,7 +141,8 @@ Ejecuta los scripts en orden desde MySQL Workbench o CLI:
 1. `database/00_create_database.sql`
 2. `database/migrations/001_initial_schema.sql`
 3. `database/migrations/002_tokens_recuperacion.sql` *(el backend también ejecuta `CREATE TABLE IF NOT EXISTS tokens_recuperacion` de forma segura si el usuario de BD cuenta con permisos)*
-4. `database/seeds.sql`
+4. `database/migrations/003_producto_imagenes.sql` *(el backend también asegura `CREATE TABLE IF NOT EXISTS producto_imagenes` automáticamente)*
+5. `database/seeds.sql`
 
 ### 2. Backend (`server/`)
 ```bash

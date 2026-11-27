@@ -2,7 +2,11 @@
 
 const emprendimientosRepository = require('./emprendimientos.repository');
 const categoriasRepository = require('../categorias/categorias.repository');
-const { eliminarArchivoPorUrl } = require('../../middlewares/upload-imagen');
+const {
+    guardarImagenEmprendimiento,
+    eliminarArchivoPorUrl,
+    eliminarArchivoFisico,
+} = require('../../middlewares/upload-imagen');
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const REGEX_URL_HTTP = /^https?:\/\/.+/i;
@@ -185,16 +189,31 @@ async function obtenerPorUsuario(idUsuario) {
  * @param {object} datos
  * @returns {Promise<{ id: number, estado: string }>}
  */
-async function registrar(idUsuario, datos = {}, imagenUrl = null) {
+async function registrar(idUsuario, datos = {}, archivoImagen = null) {
     const datosNormalizados = await validarYNormalizarDatos(datos);
+    let imagenUrlFinal = null;
 
     try {
         const id = await emprendimientosRepository.crear(idUsuario, {
             ...datosNormalizados,
-            imagen_url: imagenUrl,
+            imagen_url: null,
         });
-        return { id, estado: 'pendiente_revision', imagen_url: imagenUrl };
+
+        if (archivoImagen) {
+            imagenUrlFinal = guardarImagenEmprendimiento(archivoImagen, {
+                idEmprendimiento: id,
+                nombreNegocio: datosNormalizados.nombre,
+            });
+            await emprendimientosRepository.actualizarImagenPorId(id, imagenUrlFinal);
+        }
+
+        return { id, estado: 'pendiente_revision', imagen_url: imagenUrlFinal };
     } catch (err) {
+        if (imagenUrlFinal) {
+            eliminarArchivoPorUrl(imagenUrlFinal);
+        } else if (archivoImagen && archivoImagen.path) {
+            eliminarArchivoFisico(archivoImagen.path);
+        }
         // ER_DUP_ENTRY indica que el usuario ya tiene un emprendimiento (UNIQUE id_usuario)
         if (err.code === 'ER_DUP_ENTRY') {
             const conflict = new Error('Ya tienes un emprendimiento registrado.');
@@ -212,30 +231,53 @@ async function registrar(idUsuario, datos = {}, imagenUrl = null) {
  *
  * @param {number|string} idUsuario
  * @param {object} datos
- * @returns {Promise<{ estado: string }>}
+ * @returns {Promise<{ estado: string, imagen_url: string|null }>}
  */
-async function actualizarEmprendimiento(idUsuario, datos = {}, imagenUrl = null) {
+async function actualizarEmprendimiento(idUsuario, datos = {}, archivoImagen = null) {
     const emprendimientoExistente = await emprendimientosRepository.obtenerPorUsuario(idUsuario);
     if (!emprendimientoExistente) {
+        if (archivoImagen && archivoImagen.path) {
+            eliminarArchivoFisico(archivoImagen.path);
+        }
         const error = new Error('No se encontró un emprendimiento asociado a tu cuenta para actualizar.');
         error.status = 404;
         throw error;
     }
 
     const datosNormalizados = await validarYNormalizarDatos(datos);
+    let imagenUrlNueva = null;
 
-    // Si no llega imagen nueva se conserva la existente (imagen_url = COALESCE(?, imagen_url))
-    await emprendimientosRepository.actualizarPorUsuario(idUsuario, {
-        ...datosNormalizados,
-        imagen_url: imagenUrl,
-    });
+    try {
+        if (archivoImagen) {
+            imagenUrlNueva = guardarImagenEmprendimiento(archivoImagen, {
+                idEmprendimiento: emprendimientoExistente.id_emprendimiento,
+                nombreNegocio: datosNormalizados.nombre,
+            });
+        }
+
+        // Si no llega imagen nueva se conserva la existente (imagen_url = COALESCE(?, imagen_url))
+        await emprendimientosRepository.actualizarPorUsuario(idUsuario, {
+            ...datosNormalizados,
+            imagen_url: imagenUrlNueva,
+        });
+    } catch (err) {
+        if (imagenUrlNueva) {
+            eliminarArchivoPorUrl(imagenUrlNueva);
+        } else if (archivoImagen && archivoImagen.path) {
+            eliminarArchivoFisico(archivoImagen.path);
+        }
+        throw err;
+    }
 
     // Limpia del disco la imagen anterior cuando fue reemplazada
-    if (imagenUrl && emprendimientoExistente.imagen_url !== imagenUrl) {
+    if (imagenUrlNueva && emprendimientoExistente.imagen_url !== imagenUrlNueva) {
         eliminarArchivoPorUrl(emprendimientoExistente.imagen_url);
     }
 
-    return { estado: 'pendiente_revision', imagen_url: imagenUrl ?? emprendimientoExistente.imagen_url ?? null };
+    return {
+        estado: 'pendiente_revision',
+        imagen_url: imagenUrlNueva ?? emprendimientoExistente.imagen_url ?? null,
+    };
 }
 
 /**

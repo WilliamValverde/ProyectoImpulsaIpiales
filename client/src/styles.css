@@ -122,3 +122,64 @@ textarea {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.14);
 }
+
+/* Galería de subida de imágenes (hasta 4 slots en panel) */
+.gal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.gal-cnt {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+.gal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0.25rem 0 0.45rem;
+}
+.gal-slot {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+.gal-portada {
+  position: absolute;
+  left: 0.35rem;
+  bottom: 0.35rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: var(--color-primary-dark);
+  color: #FFFFFF;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.gal-del {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.75);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.gal-del:hover {
+  background: var(--color-danger);
+}
+@media (max-width: 600px) {
+  .gal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

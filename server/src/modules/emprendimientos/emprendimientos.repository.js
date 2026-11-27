@@ -229,6 +229,15 @@ async function actualizarPorUsuario(idUsuario, datos) {
     return result.affectedRows;
 }
 
+async function actualizarImagenPorId(idEmprendimiento, imagenUrl) {
+    await pool.execute(
+        `UPDATE emprendimientos
+         SET imagen_url = ?
+         WHERE id_emprendimiento = ?`,
+        [imagenUrl, idEmprendimiento]
+    );
+}
+
 /**
  * Retorna los datos comerciales de un emprendimiento publicado por su ID (HU-09).
  * Si no existe o su estado no es 'publicado', retorna undefined.
@@ -303,6 +312,7 @@ module.exports = {
     obtenerPorUsuario,
     crear,
     actualizarPorUsuario,
+    actualizarImagenPorId,
     obtenerEmprendimientoPublicadoPorId,
     obtenerPublicacionesPorEmprendimiento,
 };

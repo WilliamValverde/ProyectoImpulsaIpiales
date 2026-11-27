@@ -3,9 +3,58 @@
 const publicacionesRepository = require('./publicaciones.repository');
 const emprendimientosRepository = require('../emprendimientos/emprendimientos.repository');
 const categoriasRepository = require('../categorias/categorias.repository');
-const { eliminarArchivoPorUrl } = require('../../middlewares/upload-imagen');
+const {
+    guardarImagenPublicacion,
+    eliminarArchivoPorUrl,
+    eliminarArchivosSubidos,
+    MAX_GALERIA_PUBLICACION,
+} = require('../../middlewares/upload-imagen');
 
 const TIPOS_VALIDOS = ['producto', 'servicio'];
+
+function normalizarGaleriaLectura(publicacion, filasImagenes = []) {
+    if (Array.isArray(filasImagenes) && filasImagenes.length > 0) {
+        return filasImagenes;
+    }
+    if (publicacion && publicacion.imagen_url) {
+        return [
+            {
+                id_imagen: 0,
+                url_imagen: publicacion.imagen_url,
+                orden: 1,
+            },
+        ];
+    }
+    return [];
+}
+
+function parsearImagenesConservadas(valorRaw) {
+    if (valorRaw === undefined) return null;
+
+    let lista = valorRaw;
+    if (typeof valorRaw === 'string') {
+        const texto = valorRaw.trim();
+        if (!texto) return [];
+        try {
+            lista = JSON.parse(texto);
+        } catch {
+            return [];
+        }
+    }
+
+    if (!Array.isArray(lista)) return [];
+    return lista
+        .map((item) => {
+            if (typeof item === 'string') return item.trim();
+            if (typeof item === 'number') return String(item);
+            if (item && typeof item === 'object') {
+                if (typeof item.url_imagen === 'string') return item.url_imagen.trim();
+                if (item.id_imagen !== undefined) return String(item.id_imagen);
+            }
+            return '';
+        })
+        .filter(Boolean);
+}
 
 /**
  * Crea una nueva publicación (producto o servicio) para el emprendimiento del usuario autenticado (HU-05).
@@ -17,12 +66,21 @@ const TIPOS_VALIDOS = ['producto', 'servicio'];
  * @param {object} datos
  * @returns {Promise<object>}
  */
-async function crearPublicacion(idUsuario, datos = {}, imagenUrl = null) {
+async function crearPublicacion(idUsuario, datos = {}, archivosImagenes = []) {
     // 1. Verificar titularidad de emprendimiento registrado (RNF-02)
     const emprendimiento = await emprendimientosRepository.obtenerPorUsuario(idUsuario);
     if (!emprendimiento) {
         const error = new Error('Debe registrar su emprendimiento antes de publicar.');
         error.status = 403;
+        throw error;
+    }
+
+    const listaArchivos = Array.isArray(archivosImagenes) ? archivosImagenes : [];
+    if (listaArchivos.length > MAX_GALERIA_PUBLICACION) {
+        const error = new Error(
+            `Solo se permiten máximo ${MAX_GALERIA_PUBLICACION} imágenes por publicación.`
+        );
+        error.status = 400;
         throw error;
     }
 
@@ -87,8 +145,6 @@ async function crearPublicacion(idUsuario, datos = {}, imagenUrl = null) {
         ? descripcionRaw.trim()
         : null;
 
-    const imagen_url = imagenUrl || null;
-
     // 7. Persistir publicación en base de datos con estado forzado 'pendiente_revision'
     const idProducto = await publicacionesRepository.crear(emprendimiento.id_emprendimiento, {
         id_categoria_publicacion: idCategoria,
@@ -96,20 +152,51 @@ async function crearPublicacion(idUsuario, datos = {}, imagenUrl = null) {
         nombre,
         descripcion,
         precio,
-        imagen_url,
+        imagen_url: null,
     });
 
-    return {
-        id_producto: idProducto,
-        id_emprendimiento: emprendimiento.id_emprendimiento,
-        tipo: tipoNormalizado,
-        nombre,
-        descripcion,
-        precio,
-        id_categoria_publicacion: idCategoria,
-        imagen_url,
-        estado: 'pendiente_revision',
-    };
+    const urlsGuardadas = [];
+    try {
+        for (let i = 0; i < listaArchivos.length; i += 1) {
+            const url = guardarImagenPublicacion(listaArchivos[i], {
+                idEmprendimiento: emprendimiento.id_emprendimiento,
+                nombreNegocio: emprendimiento.nombre,
+                idProducto,
+                nombreProducto: nombre,
+                orden: i + 1,
+            });
+            if (url) urlsGuardadas.push(url);
+        }
+
+        const portadaUrl = urlsGuardadas[0] ?? null;
+        if (portadaUrl) {
+            await publicacionesRepository.actualizarImagenPortada(idProducto, portadaUrl);
+        }
+
+        const imagenes = await publicacionesRepository.reemplazarImagenesProducto(
+            idProducto,
+            urlsGuardadas
+        );
+
+        return {
+            id_producto: idProducto,
+            id_emprendimiento: emprendimiento.id_emprendimiento,
+            tipo: tipoNormalizado,
+            nombre,
+            descripcion,
+            precio,
+            id_categoria_publicacion: idCategoria,
+            imagen_url: portadaUrl,
+            imagenes,
+            estado: 'pendiente_revision',
+        };
+    } catch (error) {
+        for (const url of urlsGuardadas) {
+            eliminarArchivoPorUrl(url);
+        }
+        eliminarArchivosSubidos(listaArchivos);
+        throw error;
+    }
 }
 
 /**
@@ -124,21 +211,32 @@ async function listarMisPublicaciones(idUsuario) {
         return [];
     }
 
-    return publicacionesRepository.listarPorEmprendimiento(emprendimiento.id_emprendimiento);
+    const publicaciones = await publicacionesRepository.listarPorEmprendimiento(
+        emprendimiento.id_emprendimiento
+    );
+    const mapaImagenes = await publicacionesRepository.listarImagenesPorProductos(
+        publicaciones.map((p) => p.id_producto)
+    );
+
+    return publicaciones.map((pub) => ({
+        ...pub,
+        imagenes: normalizarGaleriaLectura(pub, mapaImagenes.get(pub.id_producto) || []),
+    }));
 }
 
 /**
  * Actualiza una publicación del emprendedor autenticado (HU-06).
  * - Verifica que la publicación existe (404) y pertenece al usuario (403).
- * - Valida tipo, nombre, precio y categoría.
+ * - Valida tipo, nombre, precio, categoría y tope de 4 imágenes en total.
  * - Fuerza estado = 'pendiente_revision' para re-moderación (RF-07).
  *
  * @param {number|string} idUsuario
  * @param {number|string} idPublicacion
  * @param {object} payload
+ * @param {Array<object>} [archivosImagenes=[]]
  * @returns {Promise<object>}
  */
-async function actualizarPublicacion(idUsuario, idPublicacion, payload = {}, imagenUrl = null) {
+async function actualizarPublicacion(idUsuario, idPublicacion, payload = {}, archivosImagenes = []) {
     // 1. Verificar que la publicación existe
     const publicacion = await publicacionesRepository.obtenerPorId(idPublicacion);
     if (!publicacion) {
@@ -154,6 +252,9 @@ async function actualizarPublicacion(idUsuario, idPublicacion, payload = {}, ima
         error.status = 403;
         throw error;
     }
+
+    const emprendimiento = await emprendimientosRepository.obtenerPorUsuario(idUsuario);
+    const listaArchivos = Array.isArray(archivosImagenes) ? archivosImagenes : [];
 
     const {
         tipo,
@@ -209,37 +310,101 @@ async function actualizarPublicacion(idUsuario, idPublicacion, payload = {}, ima
         idCategoria = idCatNum;
     }
 
-    // 7. Normalización de descripción
+    // 7. Normalización de descripción y resolución de galería (máximo 4 imágenes)
     const descripcion = typeof descripcionRaw === 'string' && descripcionRaw.trim().length > 0
         ? descripcionRaw.trim()
         : null;
 
-    // 8. Persistir actualización (fuerza estado = 'pendiente_revision').
-    //    Sin imagen nueva se conserva la existente (COALESCE en el repositorio).
-    await publicacionesRepository.actualizarPorUsuarioYId(idUsuario, idPublicacion, {
-        tipo: tipoNormalizado,
-        nombre,
-        descripcion,
-        precio,
-        id_categoria_publicacion: idCategoria,
-        imagen_url: imagenUrl,
-    });
+    const filasActuales = await publicacionesRepository.listarImagenesPorProducto(idPublicacion);
+    const galeriaActual = normalizarGaleriaLectura(publicacion, filasActuales);
+    const urlsActuales = galeriaActual.map((img) => img.url_imagen);
 
-    // Limpia del disco la imagen anterior cuando fue reemplazada
-    if (imagenUrl && publicacion.imagen_url !== imagenUrl) {
-        eliminarArchivoPorUrl(publicacion.imagen_url);
+    const conservadasSolicitadas = parsearImagenesConservadas(payload.imagenes_conservadas);
+    let urlsConservadas = [];
+
+    if (conservadasSolicitadas !== null) {
+        const vistas = new Set();
+        for (const ref of conservadasSolicitadas) {
+            const match = galeriaActual.find(
+                (img) =>
+                    img.url_imagen === ref ||
+                    (img.id_imagen > 0 && String(img.id_imagen) === ref)
+            );
+            if (match && !vistas.has(match.url_imagen)) {
+                vistas.add(match.url_imagen);
+                urlsConservadas.push(match.url_imagen);
+            }
+        }
+    } else if (listaArchivos.length === 0) {
+        urlsConservadas = [...urlsActuales];
     }
 
-    return {
-        id_producto: Number(idPublicacion),
-        tipo: tipoNormalizado,
-        nombre,
-        descripcion,
-        precio,
-        id_categoria_publicacion: idCategoria,
-        imagen_url: imagenUrl ?? publicacion.imagen_url ?? null,
-        estado: 'pendiente_revision',
-    };
+    if (urlsConservadas.length + listaArchivos.length > MAX_GALERIA_PUBLICACION) {
+        const error = new Error(
+            `La publicación puede tener como máximo ${MAX_GALERIA_PUBLICACION} imágenes en total.`
+        );
+        error.status = 400;
+        throw error;
+    }
+
+    const urlsNuevas = [];
+    try {
+        for (let i = 0; i < listaArchivos.length; i += 1) {
+            const url = guardarImagenPublicacion(listaArchivos[i], {
+                idEmprendimiento: publicacion.id_emprendimiento,
+                nombreNegocio: emprendimiento ? emprendimiento.nombre : 'negocio',
+                idProducto: idPublicacion,
+                nombreProducto: nombre,
+                orden: urlsConservadas.length + i + 1,
+            });
+            if (url) urlsNuevas.push(url);
+        }
+
+        const urlsFinales = [...urlsConservadas, ...urlsNuevas];
+        const portadaUrl = urlsFinales[0] ?? null;
+
+        // 8. Persistir actualización (fuerza estado = 'pendiente_revision')
+        await publicacionesRepository.actualizarPorUsuarioYId(idUsuario, idPublicacion, {
+            tipo: tipoNormalizado,
+            nombre,
+            descripcion,
+            precio,
+            id_categoria_publicacion: idCategoria,
+            imagen_url: portadaUrl,
+            actualizarImagen: true,
+        });
+
+        const imagenes = await publicacionesRepository.reemplazarImagenesProducto(
+            idPublicacion,
+            urlsFinales
+        );
+
+        // 9. Eliminar del disco únicamente las imágenes anteriores que ya no están referenciadas
+        const conjuntoFinal = new Set(urlsFinales);
+        for (const urlAnterior of urlsActuales) {
+            if (!conjuntoFinal.has(urlAnterior)) {
+                eliminarArchivoPorUrl(urlAnterior);
+            }
+        }
+
+        return {
+            id_producto: Number(idPublicacion),
+            tipo: tipoNormalizado,
+            nombre,
+            descripcion,
+            precio,
+            id_categoria_publicacion: idCategoria,
+            imagen_url: portadaUrl,
+            imagenes,
+            estado: 'pendiente_revision',
+        };
+    } catch (error) {
+        for (const url of urlsNuevas) {
+            eliminarArchivoPorUrl(url);
+        }
+        eliminarArchivosSubidos(listaArchivos);
+        throw error;
+    }
 }
 
 /**
@@ -318,15 +483,19 @@ async function obtenerPublicacionPublicaPorId(idPublicacion) {
         throw error;
     }
 
-    const relacionados = await publicacionesRepository.listarRelacionadasPublicadas(
-        publicacion.id_emprendimiento,
-        idNum,
-        4
-    );
+    const [relacionados, filasImagenes] = await Promise.all([
+        publicacionesRepository.listarRelacionadasPublicadas(
+            publicacion.id_emprendimiento,
+            idNum,
+            4
+        ),
+        publicacionesRepository.listarImagenesPorProducto(idNum),
+    ]);
 
     return {
         ...publicacion,
         precio: publicacion.precio !== null ? Number(publicacion.precio) : null,
+        imagenes: normalizarGaleriaLectura(publicacion, filasImagenes),
         relacionados,
     };
 }

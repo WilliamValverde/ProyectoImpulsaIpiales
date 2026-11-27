@@ -1,7 +1,10 @@
 'use strict';
 
 const publicacionesService = require('./publicaciones.service');
-const { obtenerImagenUrl, eliminarArchivoPorUrl } = require('../../middlewares/upload-imagen');
+const {
+    obtenerArchivosSubidos,
+    eliminarArchivosSubidos,
+} = require('../../middlewares/upload-imagen');
 
 /**
  * POST /api/v1/publicaciones
@@ -11,15 +14,15 @@ const { obtenerImagenUrl, eliminarArchivoPorUrl } = require('../../middlewares/u
  * - 403 Forbidden → el usuario no tiene emprendimiento registrado
  */
 async function crear(req, res, next) {
-    const imagenUrl = obtenerImagenUrl(req);
+    const archivos = obtenerArchivosSubidos(req);
     try {
-        const resultado = await publicacionesService.crearPublicacion(req.user.id, req.body, imagenUrl);
+        const resultado = await publicacionesService.crearPublicacion(req.user.id, req.body, archivos);
         res.status(201).json({
             message: 'La publicación ha sido enviada a revisión.',
             data: resultado,
         });
     } catch (error) {
-        eliminarArchivoPorUrl(imagenUrl);
+        eliminarArchivosSubidos(archivos);
         if (error.status === 400 || error.status === 403) {
             return res.status(error.status).json({ message: error.message });
         }
@@ -50,21 +53,26 @@ async function listarMisPublicaciones(req, res, next) {
  * - 404 Not Found  → publicación inexistente
  */
 async function actualizar(req, res, next) {
-    const imagenUrl = obtenerImagenUrl(req);
+    const archivos = obtenerArchivosSubidos(req);
     try {
         const idPublicacion = parseInt(req.params.id, 10);
         if (Number.isNaN(idPublicacion) || idPublicacion <= 0) {
-            eliminarArchivoPorUrl(imagenUrl);
+            eliminarArchivosSubidos(archivos);
             return res.status(400).json({ message: 'El identificador de la publicación no es válido.' });
         }
 
-        const resultado = await publicacionesService.actualizarPublicacion(req.user.id, idPublicacion, req.body, imagenUrl);
+        const resultado = await publicacionesService.actualizarPublicacion(
+            req.user.id,
+            idPublicacion,
+            req.body,
+            archivos
+        );
         res.status(200).json({
             message: 'Publicación actualizada y enviada a revisión.',
             data: resultado,
         });
     } catch (error) {
-        eliminarArchivoPorUrl(imagenUrl);
+        eliminarArchivosSubidos(archivos);
         if (error.status === 400 || error.status === 403 || error.status === 404) {
             return res.status(error.status).json({ message: error.message });
         }

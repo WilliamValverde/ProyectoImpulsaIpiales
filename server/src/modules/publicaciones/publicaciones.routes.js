@@ -26,12 +26,12 @@ router.get('/:id', controller.obtenerPublicaPorId);
 router.use(authenticate);
 
 // POST /api/v1/publicaciones
-// Registra un nuevo producto o servicio para el emprendimiento del usuario (HU-05)
-router.post('/', uploadImagen.single('imagen'), controller.crear);
+// Registra un nuevo producto o servicio para el emprendimiento del usuario (HU-05), hasta 4 imágenes
+router.post('/', uploadImagen.galeria(), controller.crear);
 
 // PUT /api/v1/publicaciones/:id
-// Actualiza un producto o servicio propio; fuerza re-moderación (HU-06)
-router.put('/:id', uploadImagen.single('imagen'), controller.actualizar);
+// Actualiza un producto o servicio propio; fuerza re-moderación (HU-06), hasta 4 imágenes
+router.put('/:id', uploadImagen.galeria(), controller.actualizar);
 
 // PATCH /api/v1/publicaciones/:id/retirar
 // Retira (soft delete) una publicación propia sin eliminación física (HU-07)

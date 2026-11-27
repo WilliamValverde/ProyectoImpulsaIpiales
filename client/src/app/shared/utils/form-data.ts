@@ -27,6 +27,31 @@ export function construirFormData(
     return formData;
 }
 
+export const MAX_IMAGENES_PUBLICACION = 4;
+
+/**
+ * Construye FormData para publicaciones con galería de hasta 4 imágenes.
+ * - Adjunta archivos nuevos en el campo repetido `imagenes`.
+ * - En edición, envía `imagenes_conservadas` (JSON de URLs conservadas en orden).
+ */
+export function construirFormDataGaleria(
+    datos: object,
+    imagenesNuevas: File[] = [],
+    imagenesConservadas?: string[]
+): FormData {
+    const formData = construirFormData(datos, null);
+
+    if (imagenesConservadas !== undefined) {
+        formData.append('imagenes_conservadas', JSON.stringify(imagenesConservadas));
+    }
+
+    for (const archivo of imagenesNuevas) {
+        formData.append('imagenes', archivo, archivo.name);
+    }
+
+    return formData;
+}
+
 export const IMAGEN_MAX_BYTES = 3 * 1024 * 1024;
 export const IMAGEN_TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
 
